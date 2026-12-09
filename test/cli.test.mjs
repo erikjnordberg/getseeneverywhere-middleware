@@ -80,3 +80,10 @@ test("registreringen skickar domän, nyckel och installation och ger tjänstens 
     /svarade fel/
   );
 });
+
+test("ett kommando som skriver direkt till terminalen räknas som lyckat", async () => {
+  const { kor } = await import("../cli.mjs");
+  assert.equal(kor("npm", ["install"], { stdio: "inherit" }, () => null), "");
+  assert.equal(kor("vercel", ["whoami"], {}, () => "erik\n"), "erik\n");
+  assert.equal(kor("npm", ["install"], {}, () => { throw new Error("misslyckades"); }), null);
+});

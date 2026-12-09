@@ -127,9 +127,13 @@ export async function registrera(doman, nyckel, fetchFn = fetch) {
   return data;
 }
 
-const kor = (kommando, argument, alternativ = {}) => {
+/**
+ * Kör ett kommando. Ger utskriften, eller "" när den gick direkt till
+ * terminalen (stdio: "inherit"), och null bara om kommandot misslyckades.
+ */
+export const kor = (kommando, argument, alternativ = {}, exec = execFileSync) => {
   try {
-    return execFileSync(kommando, argument, { stdio: ["pipe", "pipe", "ignore"], encoding: "utf8", timeout: 120000, ...alternativ });
+    return exec(kommando, argument, { stdio: ["pipe", "pipe", "ignore"], encoding: "utf8", timeout: 120000, ...alternativ }) ?? "";
   } catch {
     return null;
   }
