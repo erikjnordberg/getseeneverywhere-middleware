@@ -1,0 +1,148 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { UTMANINGSVAG, hmac, radFor, skicka } from "../src/karna.mjs";
+import { proxy } from "../src/next.mjs";
+import vercel from "../src/vercel.mjs";
+import netlify from "../src/netlify.mjs";
+import { KONTROLL_HEADER, TJANST_RAD, radTillTjansten, vadRaknas } from "../../botlogg/agents.mjs";
+
+const NYCKEL = "c".repeat(64);
+const GPTBOT = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)";
+const CHROME = "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36";
+
+const req = (vag, huvud = {}) => new Request(`https://exempel.se${vag}`, { headers: huvud });
+
+/** Fångar anropen till tjänsten i stället för att gå ut på nätet. */
+function medFalskFetch(fn) {
+  return async () => {
+    const original = globalThis.fetch;
+    const anrop = [];
+    globalThis.fetch = async (url, init) => {
+      anrop.push({ url, init });
+      return new Response(null, { status: 204 });
+    };
+    const forr = process.env.GSE_NYCKEL;
+    process.env.GSE_NYCKEL = NYCKEL;
+    try {
+      await fn(anrop);
+    } finally {
+      globalThis.fetch = original;
+      if (forr === undefined) delete process.env.GSE_NYCKEL;
+      else process.env.GSE_NYCKEL = forr;
+    }
+  };
+}
+
+const vantande = () => {
+  const lista = [];
+  return { lista, waitUntil: (p) => lista.push(p) };
+};
+
+test("raden är densamma som botloggens", () => {
+  const r = req("/guider/valp?utm_source=x", { "user-agent": GPTBOT });
+  const botlogg = radTillTjansten(r, vadRaknas(r, { has: () => true }));
+  assert.deepEqual(radFor(r), botlogg);
+  assert.equal(radFor(r).sokvag, "/guider/valp");
+});
+
+test("vanliga besök, bilder, Next.js-filer och kontrollens hämtningar räknas inte", () => {
+  assert.equal(radFor(req("/", { "user-agent": CHROME })), null);
+  assert.equal(radFor(req("/bild.png", { "user-agent": GPTBOT })), null);
+  assert.equal(radFor(req("/_next/static/chunk.js", { "user-agent": GPTBOT })), null);
+  assert.equal(radFor(req("/", { "user-agent": GPTBOT, [KONTROLL_HEADER]: "1" })), null);
+});
+
+test("klick från ChatGPT räknas, med bara refererns domän", () => {
+  const rad = radFor(req("/sida", { "user-agent": CHROME, referer: "https://chatgpt.com/c/hemlig", "sec-fetch-dest": "document" }));
+  assert.equal(rad.referer, "chatgpt.com");
+});
+
+test("404 blir [annan] när statuskoden är känd", () => {
+  assert.equal(radFor(req("/wp-config.php", { "user-agent": GPTBOT }), { status: 404 }).sokvag, "[annan]");
+});
+
+test("utan nyckel skickas ingenting", () => {
+  let skickat = false;
+  skicka(req("/", { "user-agent": GPTBOT }), undefined, () => (skickat = true));
+  assert.equal(skickat, false);
+});
+
+test("ett fel i waitUntil eller hos tjänsten påverkar inte sidan", async () => {
+  assert.doesNotThrow(() =>
+    skicka(req("/", { "user-agent": GPTBOT }), NYCKEL, () => {
+      throw new Error("trasig");
+    }, { fetchFn: async () => { throw new Error("nere"); } })
+  );
+});
+
+test(
+  "Next.js: skickar raden med waitUntil och låter förfrågan gå vidare",
+  medFalskFetch(async (anrop) => {
+    const v = vantande();
+    const svar = proxy(req("/", { "user-agent": GPTBOT }), v);
+    assert.equal(svar, undefined);
+    await Promise.all(v.lista);
+    assert.equal(anrop.length, 1);
+    assert.equal(anrop[0].url, TJANST_RAD);
+    assert.equal(anrop[0].init.headers.authorization, `Bearer ${NYCKEL}`);
+    assert.equal(JSON.parse(anrop[0].init.body).sokvag, "/");
+  })
+);
+
+test(
+  "Next.js: svarar på utmaningen med HMAC av nyckeln",
+  medFalskFetch(async (anrop) => {
+    const svar = await proxy(req(`${UTMANINGSVAG}?utmaning=abc123`, { "user-agent": "getseeneverywhere" }), vantande());
+    assert.equal(svar.status, 200);
+    assert.deepEqual(await svar.json(), { svar: await hmac(NYCKEL, "abc123") });
+    assert.equal(anrop.length, 0);
+  })
+);
+
+test("utmaningen utan nyckel ger 503, inte ett påhittat svar", async () => {
+  const forr = process.env.GSE_NYCKEL;
+  delete process.env.GSE_NYCKEL;
+  try {
+    const svar = await proxy(req(`${UTMANINGSVAG}?utmaning=abc`), vantande());
+    assert.equal(svar.status, 503);
+  } finally {
+    if (forr !== undefined) process.env.GSE_NYCKEL = forr;
+  }
+});
+
+test(
+  "Vercel: säger åt Vercel att gå vidare och skickar raden",
+  medFalskFetch(async (anrop) => {
+    const v = vantande();
+    const svar = vercel(req("/", { "user-agent": GPTBOT }), v);
+    assert.equal(svar.headers.get("x-middleware-next"), "1");
+    await Promise.all(v.lista);
+    assert.equal(anrop.length, 1);
+  })
+);
+
+test(
+  "Netlify: lämnar svaret oförändrat och gör 404 till [annan]",
+  medFalskFetch(async (anrop) => {
+    const sidan = new Response("<h1>Saknas</h1>", { status: 404, headers: { "x-egen": "ja" } });
+    const v = vantande();
+    const svar = await netlify(req("/finns-inte", { "user-agent": GPTBOT }), { next: async () => sidan, waitUntil: v.waitUntil });
+    assert.equal(svar, sidan);
+    await Promise.all(v.lista);
+    assert.equal(JSON.parse(anrop[0].init.body).sokvag, "[annan]");
+  })
+);
+
+test(
+  "Netlify: tjänsten nere ändrar inte svaret",
+  medFalskFetch(async () => {
+    globalThis.fetch = async () => {
+      throw new Error("nere");
+    };
+    const sidan = new Response("ok");
+    const v = vantande();
+    const svar = await netlify(req("/", { "user-agent": GPTBOT }), { next: async () => sidan, waitUntil: v.waitUntil });
+    assert.equal(svar, sidan);
+    await Promise.all(v.lista);
+  })
+);

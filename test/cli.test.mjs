@@ -1,0 +1,82 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { gitIgnorerarEnv, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel } from "../cli.mjs";
+
+const katalog = (filer = {}) => {
+  const k = mkdtempSync(join(tmpdir(), "gse-"));
+  for (const [namn, innehall] of Object.entries(filer)) {
+    mkdirSync(join(k, namn, ".."), { recursive: true });
+    writeFileSync(join(k, namn), typeof innehall === "string" ? innehall : JSON.stringify(innehall));
+  }
+  return k;
+};
+
+test("känner igen Next.js, Netlify och Vercel", () => {
+  assert.equal(hittaPlattform(katalog({ "package.json": { dependencies: { next: "^16.1.0" } } })), "next");
+  assert.equal(hittaPlattform(katalog({ "package.json": {}, "netlify.toml": "" })), "netlify");
+  assert.equal(hittaPlattform(katalog({ "package.json": {}, "vercel.json": "{}" })), "vercel");
+  assert.equal(hittaPlattform(katalog({ "package.json": {} })), null);
+});
+
+test("Next.js 16 får proxy.ts, äldre middleware.ts, och src/ används när appen ligger där", () => {
+  const ny = planera(katalog({ "package.json": { dependencies: { next: "16.0.1" } }, "tsconfig.json": "{}" }), "next");
+  assert.equal(ny.fil, "proxy.ts");
+  assert.match(ny.innehall, /export \{ proxy \} from "getseeneverywhere\/next"/);
+  const gammal = planera(katalog({ "package.json": { dependencies: { next: "15.3.0" } }, "src/app/page.js": "" }), "next");
+  assert.equal(gammal.fil, join("src", "middleware.js"));
+  assert.match(gammal.innehall, /export \{ middleware \}/);
+});
+
+test("matchern i den skrivna filen är ett giltigt mönster som släpper igenom sidor och utmaningen men inte bilder", async () => {
+  const { innehall } = planera(katalog({ "package.json": { dependencies: { next: "16" } } }), "next");
+  const k = katalog({ "proxy.mjs": innehall.replace(/^export \{.*$/m, "") });
+  const { config } = await import(join(k, "proxy.mjs"));
+  // Next.js gör om mönstret med path-to-regexp; (.*) och lookahead fungerar som i ett vanligt reguljärt uttryck.
+  const re = new RegExp(`^${config.matcher[0]}$`);
+  for (const vag of ["/", "/guider/valp", "/robots.txt", "/sitemap.xml", "/llms.txt", "/.well-known/getseeneverywhere"]) {
+    assert.ok(re.test(vag), vag);
+  }
+  for (const vag of ["/_next/static/a.js", "/bild.png", "/api/x", "/stil.css"]) assert.ok(!re.test(vag), vag);
+});
+
+test("Netlify får en edge function under netlify/edge-functions", () => {
+  const { fil, innehall } = planera(katalog({ "package.json": {} }), "netlify");
+  assert.equal(fil, join("netlify", "edge-functions", "getseeneverywhere.js"));
+  assert.match(innehall, /path: "\/\*"/);
+  assert.match(innehall, /"\/\*\.png"/);
+});
+
+test("nyckeln skrivs en gång i .env.local och läses tillbaka", () => {
+  const k = katalog({ ".env.local": "ANNAN=1" });
+  const forsta = sparaNyckel(k);
+  assert.equal(forsta.ny, true);
+  assert.match(forsta.nyckel, /^[0-9a-f]{64}$/);
+  const andra = sparaNyckel(k);
+  assert.deepEqual(andra, { nyckel: forsta.nyckel, ny: false });
+  assert.equal(readFileSync(join(k, ".env.local"), "utf8"), `ANNAN=1\nGSE_NYCKEL=${forsta.nyckel}\n`);
+  assert.equal(lasNyckel(k, {}), forsta.nyckel);
+  assert.equal(lasNyckel(k, { GSE_NYCKEL: "fran-miljon" }), "fran-miljon");
+});
+
+test("varnar när .env.local inte är undantagen i .gitignore", () => {
+  assert.equal(gitIgnorerarEnv(katalog({ ".gitignore": "node_modules\n.env*.local\n" })), true);
+  assert.equal(gitIgnorerarEnv(katalog({ ".gitignore": "node_modules\n" })), false);
+});
+
+test("registreringen skickar domän, nyckel och installation och ger tjänstens fel vidare", async () => {
+  let kropp;
+  const ok = await registrera("exempel.se", "n".repeat(64), async (url, init) => {
+    assert.equal(url, "https://getseeneverywhere.pages.dev/api/registrera");
+    kropp = JSON.parse(init.body);
+    return new Response(JSON.stringify({ doman: "exempel.se", dashboard: "https://x/sajt/#t" }));
+  });
+  assert.deepEqual(kropp, { doman: "exempel.se", nyckel: "n".repeat(64), installation: "middleware" });
+  assert.equal(ok.dashboard, "https://x/sajt/#t");
+  await assert.rejects(
+    registrera("exempel.se", "n".repeat(64), async () => new Response(JSON.stringify({ fel: "Sajten svarade fel på utmaningen." }), { status: 422 })),
+    /svarade fel/
+  );
+});

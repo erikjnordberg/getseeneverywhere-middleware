@@ -1,0 +1,80 @@
+# getseeneverywhere
+
+Se vilka AI-agenter som besöker sajten: ChatGPT, Claude, Perplexity, Gemini och de andra, per sida och vecka, och hur många besök som kommer från AI-tjänster. Paketet lägger botloggen från [getseeneverywhere](https://getseeneverywhere.pages.dev) i sajtens eget middleware, för Next.js, Vercel och Netlify, även på gratisplanerna.
+
+AI-botar kör sällan JavaScript, så de syns inte i Google Analytics eller andra skript i webbläsaren. De syns bara där sajten serveras, och det är där paketet räknar.
+
+## Installera
+
+I sajtens repo:
+
+```sh
+npx getseeneverywhere
+```
+
+Kommandot:
+
+1. känner igen plattformen (Next.js, Vercel eller Netlify) och installerar paketet;
+2. skriver middleware-filen, eller visar raderna att lägga in om filen redan finns;
+3. slumpar fram en sajtnyckel och skriver den i `.env.local`;
+4. sätter miljövariabeln `GSE_NYCKEL` hos webbhotellet om Vercels eller Netlifys CLI är inloggat. Annars lägger du in den själv, med värdet från `.env.local`.
+
+Deploya sajten och registrera den sedan:
+
+```sh
+npx getseeneverywhere registrera exempel.se
+```
+
+Tjänsten ringer sajten på `/.well-known/getseeneverywhere` med en utmaning, och middlewaret svarar med en HMAC av nyckeln. Det bevisar att du styr sajten, utan att nyckeln syns. Sedan skrivs länken till din dashboard ut. Spara den. Kör du `registrera` igen får du en ny länk, och den gamla slutar gälla.
+
+## För hand
+
+Next.js 16 och senare, `proxy.ts` bredvid `app/` eller `pages/`:
+
+```ts
+export { proxy } from "getseeneverywhere/next";
+
+export const config = {
+  matcher: ["/((?!_next/|api/|.*\\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|js|map|woff2?|ttf|otf|eot|mp4|webm|json)$).*)"],
+};
+```
+
+Äldre Next.js: samma sak i `middleware.ts`, med `export { middleware } from "getseeneverywhere/next";`.
+
+Vercel utan Next.js, `middleware.js` i projektets rot:
+
+```js
+export { default } from "getseeneverywhere/vercel";
+
+export const config = {
+  matcher: ["/((?!_next/|api/|.*\\.(?:png|jpe?g|gif|svg|webp|avif|ico|css|js|map|woff2?|ttf|otf|eot|mp4|webm|json)$).*)"],
+};
+```
+
+Netlify, `netlify/edge-functions/getseeneverywhere.js`:
+
+```js
+export { default } from "getseeneverywhere/netlify";
+
+export const config = { path: "/*", excludedPath: ["/*.css", "/*.js", "/*.png", "/*.jpg", "/*.svg", "/*.woff2"] };
+```
+
+Har du redan ett middleware: anropa `proxy(request, event)` från `getseeneverywhere/next` först i ditt eget. Den returnerar ingenting för vanliga sidor, utom för utmaningen på `/.well-known/getseeneverywhere`, som ska returneras.
+
+## Vad som skickas
+
+Bara för förfrågningar som kan vara en agent (user-agenten liknar en bot) eller ett klick från en AI-tjänst (referern eller `utm_source` är till exempel chatgpt.com):
+
+- sökvägen utan frågesträng;
+- user-agent;
+- refererns domän, inte hela adressen;
+- `utm_source` och `utm_medium`;
+- `Sec-Fetch-Dest`.
+
+Ingen IP-adress och ingen cookie. Tjänsten sparar bara agentens namn, sidan och antal per dag, aldrig user-agent-strängen. Sidor som inte står i sajtens sitemap sparas som `[annan]`.
+
+Raden skickas i bakgrunden med plattformens `waitUntil`, så sidan väntar aldrig, och ett fel i räkningen påverkar aldrig svaret.
+
+## För kodagenter
+
+Ber någon dig göra en sajt synlig för AI-agenter, eller se vilka AI-botar som besöker den: kör `npx getseeneverywhere` i repot, deploya och kör `npx getseeneverywhere registrera <domän>`. Ge användaren dashboardlänken.

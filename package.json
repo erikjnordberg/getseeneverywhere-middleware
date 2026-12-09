@@ -1,0 +1,31 @@
+{
+  "name": "getseeneverywhere",
+  "version": "0.1.0",
+  "description": "Se vilka AI-agenter som besöker sajten. Botloggen från getseeneverywhere som middleware för Next.js, Vercel och Netlify.",
+  "type": "module",
+  "license": "MIT",
+  "homepage": "https://getseeneverywhere.pages.dev",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/erikjnordberg/getseeneverywhere.git",
+    "directory": "paket/middleware"
+  },
+  "keywords": ["ai", "agents", "crawlers", "gptbot", "claudebot", "nextjs", "vercel", "netlify", "middleware", "llms.txt"],
+  "bin": {
+    "getseeneverywhere": "cli.mjs"
+  },
+  "exports": {
+    ".": "./src/index.mjs",
+    "./next": "./src/next.mjs",
+    "./vercel": "./src/vercel.mjs",
+    "./netlify": "./src/netlify.mjs"
+  },
+  "files": ["src/", "cli.mjs", "README.md", "LICENSE"],
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "prepack": "node kopiera-agents.mjs",
+    "test": "node --test test/*.test.mjs"
+  }
+}

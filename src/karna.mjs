@@ -1,0 +1,87 @@
+/**
+ * Kärnan i middleware-paketet (spec 009), gemensam för alla plattformar.
+ *
+ * Två saker händer här:
+ *
+ * 1. Utmaningen. Tjänsten ringer /.well-known/getseeneverywhere?utmaning=...
+ *    när sajten registreras, och sajten svarar med HMAC-SHA256 av utmaningen
+ *    med sajtnyckeln. Det bevisar att den som registrerar styr sajten, utan
+ *    att nyckeln syns.
+ * 2. Raden. En förfrågan som kan vara en agent eller ett klick från en
+ *    AI-tjänst skickas till tjänsten, med samma regler och fält som
+ *    botloggen i paket/botlogg/ och WordPress-pluginet. Ingen IP-adress och
+ *    ingen cookie skickas.
+ *
+ * Inget här får påverka sajtens svar: allt fel fångas, och raden skickas i
+ * bakgrunden med plattformens waitUntil.
+ */
+
+import { ANNAN_SOKVAG, radTillTjansten, skickaTillTjansten, vadRaknas } from "./agents.mjs";
+
+export const UTMANINGSVAG = "/.well-known/getseeneverywhere";
+
+/** Filer som aldrig räknas: bilder, skript, typsnitt och liknande. */
+const FILER = /\.(?:png|jpe?g|gif|svg|webp|avif|ico|bmp|css|js|mjs|cjs|map|woff2?|ttf|otf|eot|mp4|webm|mp3|wav|zip|gz|json|wasm|webmanifest)$/i;
+
+/** Alla sökvägar räknas som kända här; tjänsten avgör [annan] efter sitemapen. */
+const ALLA = { has: () => true };
+
+const hex = (buf) => [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+export async function hmac(nyckel, meddelande) {
+  const kod = (s) => new TextEncoder().encode(s);
+  const k = await crypto.subtle.importKey("raw", kod(nyckel), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  return hex(await crypto.subtle.sign("HMAC", k, kod(meddelande)));
+}
+
+/** Om förfrågan är tjänstens utmaning. Ren och synkron, så att den är billig. */
+export function arUtmaning(request) {
+  try {
+    return new URL(request.url).pathname === UTMANINGSVAG;
+  } catch {
+    return false;
+  }
+}
+
+/** Svaret på utmaningen. Utan nyckel finns inget att svara med. */
+export async function svaraUtmaning(request, nyckel) {
+  const huvud = { "content-type": "application/json", "cache-control": "no-store" };
+  const utmaning = new URL(request.url).searchParams.get("utmaning");
+  if (!nyckel || !utmaning || utmaning.length > 200) {
+    return new Response(JSON.stringify({ fel: "GSE_NYCKEL saknas eller utmaningen är tom." }), { status: 503, headers: huvud });
+  }
+  return new Response(JSON.stringify({ svar: await hmac(nyckel, utmaning) }), { status: 200, headers: huvud });
+}
+
+/**
+ * Raden till tjänsten, eller null om förfrågan inte räknas. Med status 404
+ * blir sökvägen [annan], som i WordPress-pluginet.
+ */
+export function radFor(request, { status = null } = {}) {
+  try {
+    const sokvag = new URL(request.url).pathname;
+    if (sokvag.startsWith("/_next/") || FILER.test(sokvag)) return null;
+    const rakning = vadRaknas(request, ALLA);
+    if (!rakning) return null;
+    if (status === 404) rakning.sokvag = ANNAN_SOKVAG;
+    return radTillTjansten(request, rakning);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Skickar raden i bakgrunden. vanta är plattformens waitUntil; saknas den
+ * skickas raden ändå, men utan löfte om att hinna fram.
+ */
+export function skicka(request, nyckel, vanta, { status = null, fetchFn = fetch } = {}) {
+  if (!nyckel) return;
+  const rad = radFor(request, { status });
+  if (!rad) return;
+  const jobb = skickaTillTjansten(nyckel, rad, fetchFn);
+  try {
+    vanta?.(jobb);
+  } catch {
+    // En trasig waitUntil får aldrig påverka sidan.
+  }
+}
