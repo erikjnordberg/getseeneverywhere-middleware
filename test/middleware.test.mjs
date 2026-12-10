@@ -4,7 +4,7 @@ import { UTMANINGSVAG, hmac, radFor, skicka } from "../src/karna.mjs";
 import { proxy } from "../src/next.mjs";
 import vercel from "../src/vercel.mjs";
 import netlify from "../src/netlify.mjs";
-import { KONTROLL_HEADER, TJANST_RAD, radTillTjansten, vadRaknas } from "../../botlogg/agents.mjs";
+import { KONTROLL_HEADER, TJANST_RAD, radTillTjansten, vadRaknas } from "../src/agents.mjs";
 
 const NYCKEL = "c".repeat(64);
 const GPTBOT = "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; GPTBot/1.2; +https://openai.com/gptbot)";

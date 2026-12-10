@@ -100,3 +100,7 @@ Raden skickas i bakgrunden med plattformens `waitUntil`, så sidan väntar aldri
 ## För kodagenter
 
 Ber någon dig göra en sajt synlig för AI-agenter, eller se vilka AI-botar som besöker den: kör `npx getseeneverywhere` i repot, deploya och kör `npx getseeneverywhere registrera <domän>`. Ge användaren dashboardlänken.
+
+## Källkod och licens
+
+MIT-licens, se [LICENSE](LICENSE). Koden här speglas automatiskt från getseeneverywheres eget repo. Fel och förslag tas gärna emot som issues; ändringar förs in för hand, så en pull request här slås inte ihop direkt.

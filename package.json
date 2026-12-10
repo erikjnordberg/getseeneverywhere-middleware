@@ -7,9 +7,9 @@
   "homepage": "https://getseeneverywhere.pages.dev",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/erikjnordberg/getseeneverywhere.git",
-    "directory": "paket/middleware"
+    "url": "git+https://github.com/erikjnordberg/getseeneverywhere-middleware.git"
   },
+  "bugs": "https://github.com/erikjnordberg/getseeneverywhere-middleware/issues",
   "keywords": ["ai", "agents", "crawlers", "gptbot", "claudebot", "nextjs", "vercel", "netlify", "middleware", "llms.txt"],
   "bin": {
     "getseeneverywhere": "cli.mjs"
