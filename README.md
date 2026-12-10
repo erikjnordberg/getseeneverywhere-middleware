@@ -8,10 +8,10 @@ Snabbstart med alla steg: https://getseeneverywhere.pages.dev/utvecklare/
 
 ## Prova först
 
-Testsajten https://gse-prov-vercel.vercel.app har paketet installerat. Hämta den som ClaudeBot och se besöket i [testsajtens dashboard](https://getseeneverywhere.pages.dev/demo/?sajt=gse-prov-vercel.vercel.app) efter några sekunder:
+Testsajten https://gse-prov-vercel.vercel.app har paketet installerat. Hämta den som Claude-User (Claude när den hämtar åt någon som frågar) och se besöket i [testsajtens dashboard](https://getseeneverywhere.pages.dev/demo/?sajt=gse-prov-vercel.vercel.app) efter några sekunder:
 
 ```sh
-curl -A "ClaudeBot/1.0" https://gse-prov-vercel.vercel.app/
+curl -A "Claude-User/1.0" https://gse-prov-vercel.vercel.app/
 ```
 
 ## Installera
