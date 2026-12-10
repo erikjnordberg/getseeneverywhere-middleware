@@ -25,6 +25,8 @@ Deploya sajten och registrera den sedan:
 npx getseeneverywhere registrera exempel.se
 ```
 
+Tjänsten måste kunna nå sajten. Nya sajter på Netlify är ofta skyddade med inloggning för alla deployer, och då svarar sajten 401. Ställ om skyddet så att det bara gäller förhandsdeployer (Project configuration → Access & security → Visitor access). `registrera` säger till om sajten är skyddad.
+
 Tjänsten ringer sajten på `/.well-known/getseeneverywhere` med en utmaning, och middlewaret svarar med en HMAC av nyckeln. Det bevisar att du styr sajten, utan att nyckeln syns. Sedan skrivs länken till din dashboard ut. Spara den. Kör du `registrera` igen får du en ny länk, och den gamla slutar gälla.
 
 ## För hand

@@ -128,6 +128,46 @@ export async function registrera(doman, nyckel, fetchFn = fetch) {
 }
 
 /**
+ * Prövar sajtens utmaning innan registreringen, så att ett vanligt fel kan
+ * förklaras i stället för att tjänsten bara säger att sajten svarade fel.
+ * Ger en förklaring, eller null när inget fel syntes (då får tjänsten avgöra).
+ * Nya sajter på Netlify ärver ofta teamets inloggningsskydd och svarar 401
+ * för alla (provet på Netlify 2026-12-10).
+ */
+export async function forkontroll(doman, fetchFn = fetch) {
+  let svar;
+  let text = "";
+  try {
+    svar = await fetchFn(`https://${doman}/.well-known/getseeneverywhere?utmaning=forkontroll`, { redirect: "manual" });
+    text = await svar.text().catch(() => "");
+  } catch {
+    return null;
+  }
+  const s = svar.status;
+  if (s === 401 || s === 403 || (s >= 300 && s < 400)) {
+    const plats = svar.headers.get("location") ?? "";
+    const netlify = /netlify/i.test(`${svar.headers.get("server") ?? ""} ${plats} ${text}`);
+    const vercel = /vercel/i.test(`${svar.headers.get("server") ?? ""} ${plats}`);
+    if (netlify) {
+      return `Sajten svarade ${s}: Netlifys inloggningsskydd stänger ute alla som inte är inloggade i ditt Netlify-team, också tjänsten. ` +
+        "Ställ om skyddet för produktion: Project configuration → Access & security → Visitor access, välj att bara skydda förhandsdeployer. Kör sedan registrera igen.";
+    }
+    if (vercel) {
+      return `Sajten svarade ${s}: Vercels inloggningsskydd (Vercel Authentication) stänger ute tjänsten. ` +
+        "Slå av skyddet för produktionsadressen under Settings → Deployment Protection, och kör sedan registrera igen.";
+    }
+    return `Sajten svarade ${s} på ${doman}/.well-known/getseeneverywhere. Är sajten lösenordsskyddad eller bakom en inloggning? Tjänsten måste kunna nå den adressen.`;
+  }
+  if (s === 503 && /GSE_NYCKEL/.test(text)) {
+    return "Sajten saknar GSE_NYCKEL. Lägg in miljövariabeln hos webbhotellet med värdet i .env.local, deploya om och kör sedan registrera igen.";
+  }
+  if (s === 404) {
+    return `Sajten svarade 404 på ${doman}/.well-known/getseeneverywhere. Är sajten deployad med middlewaret?`;
+  }
+  return null;
+}
+
+/**
  * Kör ett kommando. Ger utskriften, eller "" när den gick direkt till
  * terminalen (stdio: "inherit"), och null bara om kommandot misslyckades.
  */
@@ -204,6 +244,11 @@ async function huvud() {
     const nyckel = lasNyckel(katalog);
     if (!doman || !nyckel) {
       console.error(!doman ? `Ange domänen: npx ${PAKET} registrera exempel.se` : "Hittar ingen GSE_NYCKEL i miljön eller .env.local. Kör npx getseeneverywhere först.");
+      process.exit(1);
+    }
+    const fel = await forkontroll(doman);
+    if (fel) {
+      console.error(`Registreringen gick inte. ${fel}`);
       process.exit(1);
     }
     try {

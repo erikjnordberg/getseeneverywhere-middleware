@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { gitIgnorerarEnv, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel } from "../cli.mjs";
+import { forkontroll, gitIgnorerarEnv, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel } from "../cli.mjs";
 
 const katalog = (filer = {}) => {
   const k = mkdtempSync(join(tmpdir(), "gse-"));
@@ -86,4 +86,19 @@ test("ett kommando som skriver direkt till terminalen räknas som lyckat", async
   assert.equal(kor("npm", ["install"], { stdio: "inherit" }, () => null), "");
   assert.equal(kor("vercel", ["whoami"], {}, () => "erik\n"), "erik\n");
   assert.equal(kor("npm", ["install"], {}, () => { throw new Error("misslyckades"); }), null);
+});
+
+test("förkontrollen förklarar inloggningsskydd, saknad nyckel och 404, och släpper igenom resten", async () => {
+  const svar = (status, text = "", huvud = {}) => async (url, init) => {
+    assert.equal(url, "https://exempel.se/.well-known/getseeneverywhere?utmaning=forkontroll");
+    assert.equal(init.redirect, "manual");
+    return new Response(text, { status, headers: huvud });
+  };
+  assert.match(await forkontroll("exempel.se", svar(401, "<title>Login Redirect</title> app.netlify.com/edge-access", { server: "Netlify" })), /Netlifys inloggningsskydd/);
+  assert.match(await forkontroll("exempel.se", svar(401, "", { server: "Vercel" })), /Vercels inloggningsskydd/);
+  assert.match(await forkontroll("exempel.se", svar(403)), /inloggning/);
+  assert.match(await forkontroll("exempel.se", svar(503, JSON.stringify({ fel: "GSE_NYCKEL saknas eller utmaningen är tom." }))), /saknar GSE_NYCKEL/);
+  assert.match(await forkontroll("exempel.se", svar(404)), /404/);
+  assert.equal(await forkontroll("exempel.se", svar(200, JSON.stringify({ svar: "a".repeat(64) }))), null);
+  assert.equal(await forkontroll("exempel.se", async () => { throw new Error("nät"); }), null);
 });
