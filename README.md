@@ -4,6 +4,16 @@ Se vilka AI-agenter som besöker sajten: ChatGPT, Claude, Perplexity, Gemini och
 
 AI-botar kör sällan JavaScript, så de syns inte i Google Analytics eller andra skript i webbläsaren. De syns bara där sajten serveras, och det är där paketet räknar.
 
+Snabbstart med alla steg: https://getseeneverywhere.pages.dev/utvecklare/
+
+## Prova först
+
+Testsajten https://gse-prov-vercel.vercel.app har paketet installerat. Hämta den som ClaudeBot och se besöket i [testsajtens dashboard](https://getseeneverywhere.pages.dev/demo/?sajt=gse-prov-vercel.vercel.app) efter några sekunder:
+
+```sh
+curl -A "ClaudeBot/1.0" https://gse-prov-vercel.vercel.app/
+```
+
 ## Installera
 
 I sajtens repo:
@@ -30,6 +40,14 @@ npx getseeneverywhere registrera exempel.se
 Tjänsten måste kunna nå sajten. Nya sajter på Netlify är ofta skyddade med inloggning för alla deployer, och då svarar sajten 401. Ställ om skyddet så att det bara gäller förhandsdeployer (Project configuration → Access & security → Visitor access). `registrera` säger till om sajten är skyddad.
 
 Tjänsten ringer sajten på `/.well-known/getseeneverywhere` med en utmaning, och middlewaret svarar med en HMAC av nyckeln. Det bevisar att du styr sajten, utan att nyckeln syns. Sedan skrivs länken till din dashboard ut. Spara den. Kör du `registrera` igen får du en ny länk, och den gamla slutar gälla.
+
+## Kända fallgropar
+
+- **Netlify svarar 401.** Nya sajter ärver ofta teamets inloggningsskydd för alla deployer. Ställ om under Project configuration → Access & security → Visitor access, så att bara förhandsdeployer skyddas.
+- **Vercel Authentication.** Gäller skyddet också produktionsadressen, slå av det för produktion under Settings → Deployment Protection.
+- **CLI:t bara via npx.** Kommandot prövar också `npx --no-install vercel` och `npx --no-install netlify`. Är inget inloggat skrivs raden ut som lägger in nyckeln. Kör den och deploya om.
+- **Utmaningen svarar 503.** Sajten saknar `GSE_NYCKEL` i produktionsmiljön. Lägg in den, deploya om och registrera igen.
+- **Statisk sajt på Vercel känns inte igen.** Kör `npx vercel link` först, eller ange `--plattform vercel`.
 
 ## För hand
 
