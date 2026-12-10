@@ -17,7 +17,9 @@ Kommandot:
 1. känner igen plattformen (Next.js, Vercel eller Netlify) och installerar paketet;
 2. skriver middleware-filen, eller visar raderna att lägga in om filen redan finns;
 3. slumpar fram en sajtnyckel och skriver den i `.env.local`;
-4. sätter miljövariabeln `GSE_NYCKEL` hos webbhotellet om Vercels eller Netlifys CLI är inloggat. Annars lägger du in den själv, med värdet från `.env.local`.
+4. sätter miljövariabeln `GSE_NYCKEL` hos webbhotellet om Vercels eller Netlifys CLI är inloggat, globalt eller via `npx`. Annars skriver det ut kommandot som lägger in den, med värdet från `.env.local`, så att nyckeln aldrig syns i terminalen.
+
+En statisk sajt på Vercel, utan Next.js, känns igen först när mappen är länkad till ett Vercel-projekt. Kör `npx vercel link` först, eller ange `--plattform vercel`.
 
 Deploya sajten och registrera den sedan:
 
@@ -43,7 +45,7 @@ export const config = {
 
 Äldre Next.js: samma sak i `middleware.ts`, med `export { middleware } from "getseeneverywhere/next";`.
 
-Vercel utan Next.js, `middleware.js` i projektets rot:
+Vercel utan Next.js, `middleware.js` i projektets rot, bredvid `package.json` (en statisk sajt behöver också en `package.json` där paketet står):
 
 ```js
 export { default } from "getseeneverywhere/vercel";

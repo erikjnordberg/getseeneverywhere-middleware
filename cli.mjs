@@ -179,15 +179,46 @@ export const kor = (kommando, argument, alternativ = {}, exec = execFileSync) =>
   }
 };
 
+/**
+ * Webbhotellets CLI: det globala kommandot, annars ett som npx redan har
+ * (i projektet eller i npx-cachen). Många kör CLI:t bara med npx, och då
+ * finns inget globalt kommando (provet på Vercel 2026-12-10).
+ */
+export function hittaCli(namn, prova, korFn = kor) {
+  if (korFn(namn, prova) !== null) return [namn];
+  if (korFn("npx", ["--no-install", namn, ...prova]) !== null) return ["npx", "--no-install", namn];
+  return null;
+}
+
 /** Sätter nyckeln hos webbhotellet med dess CLI, om det är inloggat. */
-function sattHosWebbhotellet(plattform, nyckel) {
-  if (plattform !== "netlify" && kor("vercel", ["whoami"]) !== null) {
-    return kor("vercel", ["env", "add", "GSE_NYCKEL", "production"], { input: nyckel }) !== null;
+function sattHosWebbhotellet(katalog, plattform, nyckel) {
+  const baraNetlify = plattform === "next" && existsSync(join(katalog, ".netlify")) && !existsSync(join(katalog, ".vercel"));
+  if (plattform !== "netlify" && !baraNetlify) {
+    const cli = hittaCli("vercel", ["whoami"]);
+    if (cli) return kor(cli[0], [...cli.slice(1), "env", "add", "GSE_NYCKEL", "production"], { input: nyckel }) !== null;
   }
-  if (plattform === "netlify" && kor("netlify", ["status"]) !== null) {
-    return kor("netlify", ["env:set", "GSE_NYCKEL", nyckel, "--secret"]) !== null;
+  if (plattform !== "vercel") {
+    const cli = hittaCli("netlify", ["status"]);
+    if (cli) return kor(cli[0], [...cli.slice(1), "env:set", "GSE_NYCKEL", nyckel, ...NETLIFY_HEMLIG]) !== null;
   }
   return false;
+}
+
+/** Netlify kräver en kontext utan development för hemliga variabler (provet 2026-12-10). */
+export const NETLIFY_HEMLIG = ["--secret", "--context", "production", "deploy-preview", "branch-deploy"];
+
+/**
+ * Kommandot som lägger nyckeln hos webbhotellet för hand, utan att nyckeln
+ * syns i terminalen eller hamnar i skalets historik. Null när webbhotellet
+ * inte går att se.
+ */
+export function handkommando(katalog, plattform) {
+  const varde = "grep '^GSE_NYCKEL=' .env.local | cut -d= -f2-";
+  const vercel = plattform === "vercel" || existsSync(join(katalog, ".vercel")) || existsSync(join(katalog, "vercel.json"));
+  const netlify = plattform === "netlify" || existsSync(join(katalog, ".netlify")) || existsSync(join(katalog, "netlify.toml"));
+  if (vercel) return `${varde} | npx vercel env add GSE_NYCKEL production`;
+  if (netlify) return `npx netlify env:set GSE_NYCKEL "$(${varde})" ${NETLIFY_HEMLIG.join(" ")}`;
+  return null;
 }
 
 function installeraPaketet(katalog) {
@@ -206,7 +237,10 @@ async function installera(katalog) {
     ? process.argv[process.argv.indexOf("--plattform") + 1]
     : hittaPlattform(katalog);
   if (!plattform) {
-    console.error("Hittade varken Next.js, Vercel eller Netlify här. Kör i sajtens repo, eller ange --plattform next|vercel|netlify.");
+    console.error(
+      "Hittade varken Next.js, Vercel eller Netlify här. Kör i sajtens repo, eller ange --plattform next|vercel|netlify.\n" +
+        "En statisk sajt på Vercel känns igen först när den är länkad (npx vercel link) eller har en vercel.json.",
+    );
     process.exit(1);
   }
   console.log(`Plattform: ${plattform}`);
@@ -229,10 +263,15 @@ async function installera(katalog) {
   console.log(ny ? "Slumpade fram en sajtnyckel och skrev den i .env.local." : "Sajtnyckeln finns redan i .env.local.");
   if (!gitIgnorerarEnv(katalog)) console.log("Varning: .env.local står inte i .gitignore. Lägg till den, så att nyckeln inte checkas in.");
 
-  if (sattHosWebbhotellet(plattform, nyckel)) {
+  if (sattHosWebbhotellet(katalog, plattform, nyckel)) {
     console.log("Satte GSE_NYCKEL hos webbhotellet.");
   } else {
-    console.log(`\nEtt steg kvar för hand: lägg in miljövariabeln GSE_NYCKEL hos webbhotellet, med värdet i .env.local.`);
+    const hand = handkommando(katalog, plattform);
+    console.log(
+      hand
+        ? `\nEtt steg kvar för hand: lägg in nyckeln hos webbhotellet, och deploya sedan om. Kör i den här mappen:\n\n  ${hand}\n`
+        : `\nEtt steg kvar för hand: lägg in miljövariabeln GSE_NYCKEL hos webbhotellet, med värdet i .env.local.`,
+    );
   }
   console.log(`\nDeploya sajten och kör sedan:\n\n  npx ${PAKET} registrera <din-domän>\n`);
 }

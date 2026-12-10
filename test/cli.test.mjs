@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { forkontroll, gitIgnorerarEnv, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel } from "../cli.mjs";
+import { forkontroll, gitIgnorerarEnv, handkommando, hittaCli, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel } from "../cli.mjs";
 
 const katalog = (filer = {}) => {
   const k = mkdtempSync(join(tmpdir(), "gse-"));
@@ -86,6 +86,23 @@ test("ett kommando som skriver direkt till terminalen räknas som lyckat", async
   assert.equal(kor("npm", ["install"], { stdio: "inherit" }, () => null), "");
   assert.equal(kor("vercel", ["whoami"], {}, () => "erik\n"), "erik\n");
   assert.equal(kor("npm", ["install"], {}, () => { throw new Error("misslyckades"); }), null);
+});
+
+test("webbhotellets CLI hittas globalt, annars via npx utan nedladdning", () => {
+  assert.deepEqual(hittaCli("vercel", ["whoami"], () => "erik\n"), ["vercel"]);
+  const anrop = [];
+  const barNpx = (k, a) => (anrop.push([k, ...a]), k === "npx" ? "erik\n" : null);
+  assert.deepEqual(hittaCli("vercel", ["whoami"], barNpx), ["npx", "--no-install", "vercel"]);
+  assert.deepEqual(anrop[1], ["npx", "--no-install", "vercel", "whoami"]);
+  assert.equal(hittaCli("vercel", ["whoami"], () => null), null);
+});
+
+test("handkommandot läser nyckeln ur .env.local och väljer webbhotell efter länken", () => {
+  const vercel = handkommando(katalog({ "package.json": {}, ".vercel/project.json": "{}" }), "vercel");
+  assert.match(vercel, /^grep '\^GSE_NYCKEL=' \.env\.local \| cut -d= -f2- \| npx vercel env add GSE_NYCKEL production$/);
+  assert.match(handkommando(katalog({ "package.json": {}, "netlify.toml": "" }), "netlify"), /npx netlify env:set GSE_NYCKEL "\$\(grep .*" --secret --context production deploy-preview branch-deploy$/);
+  assert.match(handkommando(katalog({ "package.json": {}, ".vercel/project.json": "{}" }), "next"), /npx vercel env add/);
+  assert.equal(handkommando(katalog({ "package.json": {} }), "next"), null);
 });
 
 test("förkontrollen förklarar inloggningsskydd, saknad nyckel och 404, och släpper igenom resten", async () => {
