@@ -1,6 +1,6 @@
 {
   "name": "getseeneverywhere",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Se vilka AI-agenter som besöker sajten. Botloggen från getseeneverywhere som middleware för Next.js, Vercel och Netlify.",
   "type": "module",
   "license": "MIT",
