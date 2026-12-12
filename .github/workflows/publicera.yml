@@ -1,0 +1,67 @@
+# Publicerar paketet på npm när versionen i package.json ändras.
+#
+# Filen ligger i paket/middleware/.github i getseeneverywheres privata repo
+# och hamnar genom speglingen i roten av det publika repot
+# erikjnordberg/getseeneverywhere-middleware. Det är bara där den körs.
+# Publiceringen görs därifrån, så att npm kan visa provenance: att paketet
+# byggts av just den här koden i ett publikt repo.
+#
+# Ingen npm-nyckel behövs. npm litar på det här workflowet genom "trusted
+# publishing" (npmjs.com → paketet → Settings → Trusted Publisher: GitHub
+# Actions, erikjnordberg / getseeneverywhere-middleware, publicera.yml).
+#
+# Ny version: höj "version" i paket/middleware/package.json i huvudrepot och
+# slå ihop. Speglingen pushar till det publika repot, och då körs det här.
+# Finns versionen redan på npm görs ingenting.
+name: Publicera på npm
+
+on:
+  push:
+    branches: [main]
+    paths: [package.json]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: publicera
+  cancel-in-progress: false
+
+jobs:
+  publicera:
+    if: github.repository == 'erikjnordberg/getseeneverywhere-middleware'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+
+      # Trusted publishing kräver npm 11.5.1 eller senare; Node 24 har det.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+
+      - name: Finns versionen redan på npm?
+        id: version
+        run: |
+          namn=$(node -p 'require("./package.json").name')
+          version=$(node -p 'require("./package.json").version')
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          if npm view "$namn@$version" version >/dev/null 2>&1; then
+            echo "$namn@$version finns redan på npm, inget att publicera."
+            echo "ny=nej" >> "$GITHUB_OUTPUT"
+          else
+            echo "$namn@$version publiceras."
+            echo "ny=ja" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Testa
+        if: steps.version.outputs.ny == 'ja'
+        run: npm test
+
+      - name: Publicera
+        if: steps.version.outputs.ny == 'ja'
+        run: npm publish --provenance --access public
