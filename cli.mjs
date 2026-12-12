@@ -322,7 +322,11 @@ async function huvud() {
     }
     try {
       const { dashboard } = await registrera(doman, nyckel);
-      console.log(`Klart. Din dashboard (spara länken, den visas bara nu):\n\n  ${dashboard}\n`);
+      console.log(
+        `Klart. Din dashboard (spara länken, den visas bara nu):\n\n  ${dashboard}\n\n` +
+          "Öppna den en gång, så kommer webbläsaren ihåg den. I dashboarden kan du också\n" +
+          "skapa ett flöde med veckans siffror till en flödesläsare.\n"
+      );
     } catch (e) {
       console.error(`Registreringen gick inte: ${e.message}`);
       process.exit(1);
