@@ -97,9 +97,17 @@ Ingen IP-adress och ingen cookie. Tjänsten sparar bara agentens namn, sidan och
 
 Raden skickas i bakgrunden med plattformens `waitUntil`, så sidan väntar aldrig, och ett fel i räkningen påverkar aldrig svaret.
 
+När du kör `npx getseeneverywhere registrera` skickas domänen, nyckeln och, om en kodagent kör kommandot, agentens namn (till exempel `claude-code` eller `cursor`), som agenten själv visar i terminalens miljövariabler. Inget annat om dig eller repot skickas.
+
 ## För kodagenter
 
-Ber någon dig göra en sajt synlig för AI-agenter, eller se vilka AI-botar som besöker den: kör `npx getseeneverywhere` i repot, deploya och kör `npx getseeneverywhere registrera <domän>`. Ge användaren dashboardlänken.
+Ber någon dig göra en sajt synlig för AI-agenter, eller se vilka AI-botar som besöker den: läs guiden för kodagenter på https://getseeneverywhere.pages.dev/installera.md. Den täcker alla plattformar, också WordPress, Cloudflare och Shopify. Kort för Next.js, Vercel och Netlify: kör `npx getseeneverywhere` i repot, fråga användaren innan du deployar, deploya och kör `npx getseeneverywhere registrera <domän>`. Ge användaren dashboardlänken och säg att den ska sparas.
+
+Prompt att klistra in i Claude Code, Cursor eller en annan kodagent:
+
+```text
+Läs https://getseeneverywhere.pages.dev/installera.md?k=prompt och installera getseeneverywhere på den här sajten. Fråga mig innan du deployar.
+```
 
 ## Källkod och licens
 

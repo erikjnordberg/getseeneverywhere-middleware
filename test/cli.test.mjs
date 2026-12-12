@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { forkontroll, gitIgnorerarEnv, handkommando, hittaCli, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel } from "../cli.mjs";
+import { KODAGENTER, forkontroll, gitIgnorerarEnv, handkommando, hittaCli, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel, vilkenKodagent } from "../cli.mjs";
 
 const katalog = (filer = {}) => {
   const k = mkdtempSync(join(tmpdir(), "gse-"));
@@ -72,13 +72,42 @@ test("registreringen skickar domän, nyckel och installation och ger tjänstens 
     assert.equal(url, "https://getseeneverywhere.pages.dev/api/registrera");
     kropp = JSON.parse(init.body);
     return new Response(JSON.stringify({ doman: "exempel.se", dashboard: "https://x/sajt/#t" }));
-  });
+  }, null);
   assert.deepEqual(kropp, { doman: "exempel.se", nyckel: "n".repeat(64), installation: "middleware" });
   assert.equal(ok.dashboard, "https://x/sajt/#t");
   await assert.rejects(
     registrera("exempel.se", "n".repeat(64), async () => new Response(JSON.stringify({ fel: "Sajten svarade fel på utmaningen." }), { status: 422 })),
     /svarade fel/
   );
+});
+
+test("registreringen skickar kodagentens namn när en kodagent kör kommandot (spec 017)", async () => {
+  let kropp;
+  await registrera("exempel.se", "n".repeat(64), async (url, init) => {
+    kropp = JSON.parse(init.body);
+    return new Response(JSON.stringify({ doman: "exempel.se", dashboard: "https://x/sajt/#t" }));
+  }, "cursor");
+  assert.equal(kropp.kodagent, "cursor");
+});
+
+test("vilkenKodagent känner igen agenterna på deras miljövariabler och inget annat", () => {
+  assert.equal(vilkenKodagent({}), null);
+  assert.equal(vilkenKodagent({ PATH: "/usr/bin", TERM: "xterm" }), null);
+  assert.equal(vilkenKodagent({ CLAUDECODE: "1" }), "claude-code");
+  assert.equal(vilkenKodagent({ AI_AGENT: "claude-code_2-1-346_agent", CLAUDECODE: "1" }), "claude-code");
+  assert.equal(vilkenKodagent({ AI_AGENT: "github-copilot" }), "copilot");
+  assert.equal(vilkenKodagent({ AI_AGENT: "något-nytt" }), "annan");
+  assert.equal(vilkenKodagent({ AI_AGENT: "  " }), null);
+  assert.equal(vilkenKodagent({ CURSOR_AGENT: "1" }), "cursor");
+  assert.equal(vilkenKodagent({ CURSOR_TRACE_ID: "abc" }), "cursor");
+  assert.equal(vilkenKodagent({ CODEX_SANDBOX: "seatbelt" }), "codex");
+  assert.equal(vilkenKodagent({ GEMINI_CLI: "1" }), "gemini");
+  assert.equal(vilkenKodagent({ COPILOT_AGENT_SESSION_ID: "x" }), "copilot");
+  assert.equal(vilkenKodagent({ OPENCODE: "1" }), "opencode");
+  assert.equal(vilkenKodagent({ OPENCODE: "0" }), null);
+  for (const miljo of [{ CLAUDECODE: "1" }, { CURSOR_AGENT: "1" }, { CODEX_CI: "1" }, { GEMINI_CLI: "1" }, { COPILOT_CLI: "1" }, { ANTIGRAVITY_AGENT: "1" }, { AUGMENT_AGENT: "1" }, { REPL_ID: "x" }, { AI_AGENT: "x" }]) {
+    assert.ok(KODAGENTER.includes(vilkenKodagent(miljo)), JSON.stringify(miljo));
+  }
 });
 
 test("ett kommando som skriver direkt till terminalen räknas som lyckat", async () => {

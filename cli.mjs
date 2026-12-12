@@ -115,12 +115,42 @@ export function gitIgnorerarEnv(katalog) {
     .some((r) => [".env.local", ".env*", ".env*.local", "*.local", ".env.*"].includes(r));
 }
 
+/**
+ * Kodagenterna som tjänsten känner igen (spec 017), samma lista som
+ * KODAGENTER i app/src/sajter.mjs. Miljövariablerna är de som agenterna själva
+ * sätter i sin terminal, enligt Vercels paket @vercel/detect-agent 2.0.0.
+ * AI_AGENT är en gemensam variabel som agenten fyller i med sitt namn.
+ */
+export const KODAGENTER = ["claude-code", "cursor", "codex", "gemini", "copilot", "opencode", "antigravity", "augment", "replit", "annan"];
+const AI_AGENT_NAMN = { claude: "claude-code", "claude-code": "claude-code", cursor: "cursor", "cursor-cli": "cursor", codex: "codex", gemini: "gemini", "github-copilot": "copilot", "github-copilot-cli": "copilot", copilot: "copilot", opencode: "opencode", antigravity: "antigravity", "augment-cli": "augment", replit: "replit" };
+
+/**
+ * Vilken kodagent som kör kommandot, eller null. Bara namnet skickas till
+ * tjänsten. CURSOR_TRACE_ID sätts i hela Cursors terminal, så en person som
+ * kör kommandot själv i Cursor räknas också som cursor.
+ */
+export function vilkenKodagent(miljo = process.env) {
+  // Claude Code sätter till exempel AI_AGENT=claude-code_2-1-346_agent: namnet står före första _.
+  const ai = (miljo.AI_AGENT ?? "").trim().toLowerCase().split("_")[0];
+  if (ai) return AI_AGENT_NAMN[ai] ?? "annan";
+  if (miljo.CLAUDECODE || miljo.CLAUDE_CODE) return "claude-code";
+  if (miljo.CURSOR_AGENT || miljo.CURSOR_TRACE_ID || miljo.CURSOR_EXTENSION_HOST_ROLE === "agent-exec") return "cursor";
+  if (miljo.CODEX_SANDBOX || miljo.CODEX_CI || miljo.CODEX_THREAD_ID) return "codex";
+  if (miljo.GEMINI_CLI) return "gemini";
+  if (miljo.COPILOT_CLI || miljo.COPILOT_AGENT_SESSION_ID) return "copilot";
+  if (miljo.OPENCODE === "1" || miljo.OPENCODE_CLIENT) return "opencode";
+  if (miljo.ANTIGRAVITY_AGENT) return "antigravity";
+  if (miljo.AUGMENT_AGENT) return "augment";
+  if (miljo.REPL_ID) return "replit";
+  return null;
+}
+
 /** Registrerar sajten hos tjänsten. Tjänsten ringer tillbaka till sajtens utmaning. */
-export async function registrera(doman, nyckel, fetchFn = fetch) {
+export async function registrera(doman, nyckel, fetchFn = fetch, kodagent = vilkenKodagent()) {
   const svar = await fetchFn(`${TJANST}/api/registrera`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ doman, nyckel, installation: "middleware" }),
+    body: JSON.stringify({ doman, nyckel, installation: "middleware", ...(kodagent ? { kodagent } : {}) }),
   });
   const data = await svar.json().catch(() => ({}));
   if (!svar.ok) throw new Error(data.fel ?? `Tjänsten svarade ${svar.status}.`);
