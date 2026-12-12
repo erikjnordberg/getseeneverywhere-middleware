@@ -77,7 +77,7 @@ export function planera(katalog, plattform) {
       innehall: `export { default } from "${PAKET}/netlify";\n\nexport const config = {\n  path: "/*",\n  excludedPath: [${uteslut.join(", ")}],\n};\n`,
     };
   }
-  throw new Error(`Okänd plattform: ${plattform}`);
+  throw new Error(`Unknown platform: ${plattform}`);
 }
 
 /** Sajtnyckeln ur miljön eller .env.local, eller null. */
@@ -153,7 +153,7 @@ export async function registrera(doman, nyckel, fetchFn = fetch, kodagent = vilk
     body: JSON.stringify({ doman, nyckel, installation: "middleware", ...(kodagent ? { kodagent } : {}) }),
   });
   const data = await svar.json().catch(() => ({}));
-  if (!svar.ok) throw new Error(data.fel ?? `Tjänsten svarade ${svar.status}.`);
+  if (!svar.ok) throw new Error(data.fel ?? `The service returned ${svar.status}.`);
   return data;
 }
 
@@ -179,20 +179,20 @@ export async function forkontroll(doman, fetchFn = fetch) {
     const netlify = /netlify/i.test(`${svar.headers.get("server") ?? ""} ${plats} ${text}`);
     const vercel = /vercel/i.test(`${svar.headers.get("server") ?? ""} ${plats}`);
     if (netlify) {
-      return `Sajten svarade ${s}: Netlifys inloggningsskydd stänger ute alla som inte är inloggade i ditt Netlify-team, också tjänsten. ` +
-        "Ställ om skyddet för produktion: Project configuration → Access & security → Visitor access, välj att bara skydda förhandsdeployer. Kör sedan registrera igen.";
+      return `The site returned ${s}: Netlify's password protection blocks everyone who isn't logged in to your Netlify team, including the service. ` +
+        "Change the protection for production under Project configuration → Access & security → Visitor access and choose to protect preview deploys only. Then run registrera again.";
     }
     if (vercel) {
-      return `Sajten svarade ${s}: Vercels inloggningsskydd (Vercel Authentication) stänger ute tjänsten. ` +
-        "Slå av skyddet för produktionsadressen under Settings → Deployment Protection, och kör sedan registrera igen.";
+      return `The site returned ${s}: Vercel Authentication blocks the service. ` +
+        "Turn off protection for the production URL under Settings → Deployment Protection, then run registrera again.";
     }
-    return `Sajten svarade ${s} på ${doman}/.well-known/getseeneverywhere. Är sajten lösenordsskyddad eller bakom en inloggning? Tjänsten måste kunna nå den adressen.`;
+    return `The site returned ${s} for ${doman}/.well-known/getseeneverywhere. Is the site password protected or behind a login? The service needs to reach that URL.`;
   }
   if (s === 503 && /GSE_NYCKEL/.test(text)) {
-    return "Sajten saknar GSE_NYCKEL. Lägg in miljövariabeln hos webbhotellet med värdet i .env.local, deploya om och kör sedan registrera igen.";
+    return "The site is missing GSE_NYCKEL. Add the environment variable on your host with the value from .env.local, redeploy, then run registrera again.";
   }
   if (s === 404) {
-    return `Sajten svarade 404 på ${doman}/.well-known/getseeneverywhere. Är sajten deployad med middlewaret?`;
+    return `The site returned 404 for ${doman}/.well-known/getseeneverywhere. Is the site deployed with the middleware?`;
   }
   return null;
 }
@@ -268,42 +268,42 @@ async function installera(katalog) {
     : hittaPlattform(katalog);
   if (!plattform) {
     console.error(
-      "Hittade varken Next.js, Vercel eller Netlify här. Kör i sajtens repo, eller ange --plattform next|vercel|netlify.\n" +
-        "En statisk sajt på Vercel känns igen först när den är länkad (npx vercel link) eller har en vercel.json.",
+      "Found no Next.js, Vercel or Netlify project here. Run this in your site's repo, or pass --plattform next|vercel|netlify.\n" +
+        "A static site on Vercel is only detected once it is linked (npx vercel link) or has a vercel.json.",
     );
     process.exit(1);
   }
-  console.log(`Plattform: ${plattform}`);
+  console.log(`Platform: ${plattform}`);
 
-  if (!installeraPaketet(katalog)) console.log(`Lägg till paketet själv: npm install ${PAKET}`);
+  if (!installeraPaketet(katalog)) console.log(`Add the package yourself: npm install ${PAKET}`);
 
   const { fil, innehall } = planera(katalog, plattform);
   const sokvag = join(katalog, fil);
   if (!existsSync(sokvag)) {
     mkdirSync(dirname(sokvag), { recursive: true });
     writeFileSync(sokvag, innehall, { flag: "wx" });
-    console.log(`Skrev ${fil}.`);
+    console.log(`Wrote ${fil}.`);
   } else if (readFileSync(sokvag, "utf8").includes(PAKET)) {
-    console.log(`${fil} har redan ${PAKET}.`);
+    console.log(`${fil} already uses ${PAKET}.`);
   } else {
-    console.log(`${fil} finns redan och ändras inte. Lägg in det här själv, eller be din kodagent göra det:\n\n${innehall}`);
+    console.log(`${fil} already exists and was not changed. Add this yourself, or ask your coding agent to:\n\n${innehall}`);
   }
 
   const { nyckel, ny } = sparaNyckel(katalog);
-  console.log(ny ? "Slumpade fram en sajtnyckel och skrev den i .env.local." : "Sajtnyckeln finns redan i .env.local.");
-  if (!gitIgnorerarEnv(katalog)) console.log("Varning: .env.local står inte i .gitignore. Lägg till den, så att nyckeln inte checkas in.");
+  console.log(ny ? "Generated a site key and wrote it to .env.local." : "The site key is already in .env.local.");
+  if (!gitIgnorerarEnv(katalog)) console.log("Warning: .env.local is not in .gitignore. Add it so the key isn't committed.");
 
   if (sattHosWebbhotellet(katalog, plattform, nyckel)) {
-    console.log("Satte GSE_NYCKEL hos webbhotellet.");
+    console.log("Set GSE_NYCKEL on your host.");
   } else {
     const hand = handkommando(katalog, plattform);
     console.log(
       hand
-        ? `\nEtt steg kvar för hand: lägg in nyckeln hos webbhotellet, och deploya sedan om. Kör i den här mappen:\n\n  ${hand}\n`
-        : `\nEtt steg kvar för hand: lägg in miljövariabeln GSE_NYCKEL hos webbhotellet, med värdet i .env.local.`,
+        ? `\nOne manual step left: add the key on your host, then redeploy. Run this in this folder:\n\n  ${hand}\n`
+        : `\nOne manual step left: add the environment variable GSE_NYCKEL on your host, with the value from .env.local.`,
     );
   }
-  console.log(`\nDeploya sajten och kör sedan:\n\n  npx ${PAKET} registrera <din-domän>\n`);
+  console.log(`\nDeploy the site, then run:\n\n  npx ${PAKET} registrera <your-domain>\n`);
 }
 
 async function huvud() {
@@ -312,29 +312,29 @@ async function huvud() {
   if (kommando === "registrera") {
     const nyckel = lasNyckel(katalog);
     if (!doman || !nyckel) {
-      console.error(!doman ? `Ange domänen: npx ${PAKET} registrera exempel.se` : "Hittar ingen GSE_NYCKEL i miljön eller .env.local. Kör npx getseeneverywhere först.");
+      console.error(!doman ? `Give the domain: npx ${PAKET} registrera example.com` : "No GSE_NYCKEL found in the environment or .env.local. Run npx getseeneverywhere first.");
       process.exit(1);
     }
     const fel = await forkontroll(doman);
     if (fel) {
-      console.error(`Registreringen gick inte. ${fel}`);
+      console.error(`Registration failed. ${fel}`);
       process.exit(1);
     }
     try {
       const { dashboard } = await registrera(doman, nyckel);
       console.log(
-        `Klart. Din dashboard (spara länken, den visas bara nu):\n\n  ${dashboard}\n\n` +
-          "Öppna den en gång, så kommer webbläsaren ihåg den. I dashboarden kan du också\n" +
-          "skapa ett flöde med veckans siffror till en flödesläsare.\n"
+        `Done. Your dashboard (save the link, it is only shown now):\n\n  ${dashboard}\n\n` +
+          "Open it once and your browser will remember it. From the dashboard you can also\n" +
+          "create a weekly feed for your feed reader.\n"
       );
     } catch (e) {
-      console.error(`Registreringen gick inte: ${e.message}`);
+      console.error(`Registration failed: ${e.message}`);
       process.exit(1);
     }
     return;
   }
   if (kommando && kommando !== "installera") {
-    console.error(`Okänt kommando: ${kommando}. Använd npx ${PAKET} eller npx ${PAKET} registrera <domän>.`);
+    console.error(`Unknown command: ${kommando}. Use npx ${PAKET} or npx ${PAKET} registrera <domain>.`);
     process.exit(1);
   }
   await installera(katalog);

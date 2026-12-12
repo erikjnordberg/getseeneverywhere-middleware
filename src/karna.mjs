@@ -49,7 +49,7 @@ export async function svaraUtmaning(request, nyckel) {
   const huvud = { "content-type": "application/json", "cache-control": "no-store" };
   const utmaning = new URL(request.url).searchParams.get("utmaning");
   if (!nyckel || !utmaning || utmaning.length > 200) {
-    return new Response(JSON.stringify({ fel: "GSE_NYCKEL saknas eller utmaningen är tom." }), { status: 503, headers: huvud });
+    return new Response(JSON.stringify({ fel: "GSE_NYCKEL is missing or the challenge is empty." }), { status: 503, headers: huvud });
   }
   return new Response(JSON.stringify({ svar: await hmac(nyckel, utmaning) }), { status: 200, headers: huvud });
 }

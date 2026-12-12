@@ -1,57 +1,57 @@
 # getseeneverywhere
 
-Se vilka AI-agenter som besöker sajten: ChatGPT, Claude, Perplexity, Gemini och de andra, per sida och vecka, och hur många besök som kommer från AI-tjänster. Paketet lägger botloggen från [getseeneverywhere](https://getseeneverywhere.pages.dev) i sajtens eget middleware, för Next.js, Vercel och Netlify, även på gratisplanerna.
+See which AI agents visit your site: ChatGPT, Claude, Perplexity, Gemini and the rest, per page and week, plus how many visitors come from AI services. This package adds the [getseeneverywhere](https://getseeneverywhere.pages.dev) bot log to your site's own middleware on Next.js, Vercel and Netlify, free plans included.
 
-AI-botar kör sällan JavaScript, så de syns inte i Google Analytics eller andra skript i webbläsaren. De syns bara där sajten serveras, och det är där paketet räknar.
+AI bots rarely run JavaScript, so they don't show up in Google Analytics or any other browser script. They only show up where the site is served, and that is where this package counts them.
 
-Snabbstart med alla steg: https://getseeneverywhere.pages.dev/utvecklare/
+Full quick start: https://getseeneverywhere.pages.dev/utvecklare/
 
-## Prova först
+## Try it first
 
-Testsajten https://gse-prov-vercel.vercel.app har paketet installerat. Hämta den som Claude-User (Claude när den hämtar åt någon som frågar) och se besöket i [testsajtens dashboard](https://getseeneverywhere.pages.dev/demo/?sajt=gse-prov-vercel.vercel.app) efter några sekunder:
+The test site https://gse-prov-vercel.vercel.app has the package installed. Fetch it as Claude-User (Claude fetching a page for someone who asked), and your visit shows up on [the test site's dashboard](https://getseeneverywhere.pages.dev/demo/?sajt=gse-prov-vercel.vercel.app) within seconds:
 
 ```sh
 curl -A "Claude-User/1.0" https://gse-prov-vercel.vercel.app/
 ```
 
-## Installera
+## Install
 
-I sajtens repo:
+In your site's repo:
 
 ```sh
 npx getseeneverywhere
 ```
 
-Kommandot:
+The command:
 
-1. känner igen plattformen (Next.js, Vercel eller Netlify) och installerar paketet;
-2. skriver middleware-filen, eller visar raderna att lägga in om filen redan finns;
-3. slumpar fram en sajtnyckel och skriver den i `.env.local`;
-4. sätter miljövariabeln `GSE_NYCKEL` hos webbhotellet om Vercels eller Netlifys CLI är inloggat, globalt eller via `npx`. Annars skriver det ut kommandot som lägger in den, med värdet från `.env.local`, så att nyckeln aldrig syns i terminalen.
+1. detects your platform (Next.js, Vercel or Netlify) and installs the package;
+2. writes the middleware file, or prints the lines to add if the file already exists;
+3. generates a site key and writes it to `.env.local`;
+4. sets the `GSE_NYCKEL` environment variable on your host if the Vercel or Netlify CLI is logged in, globally or through `npx`. Otherwise it prints the command that does it, reading the value from `.env.local` so the key never appears in your terminal.
 
-En statisk sajt på Vercel, utan Next.js, känns igen först när mappen är länkad till ett Vercel-projekt. Kör `npx vercel link` först, eller ange `--plattform vercel`.
+A static site on Vercel without Next.js is only detected once the folder is linked to a Vercel project. Run `npx vercel link` first, or pass `--plattform vercel`.
 
-Deploya sajten och registrera den sedan:
+Deploy the site, then register it:
 
 ```sh
-npx getseeneverywhere registrera exempel.se
+npx getseeneverywhere registrera example.com
 ```
 
-Tjänsten måste kunna nå sajten. Nya sajter på Netlify är ofta skyddade med inloggning för alla deployer, och då svarar sajten 401. Ställ om skyddet så att det bara gäller förhandsdeployer (Project configuration → Access & security → Visitor access). `registrera` säger till om sajten är skyddad.
+The service has to be able to reach your site. New Netlify sites are often password protected for all deploys, and then the site returns 401. Change the protection so it only covers preview deploys (Project configuration → Access & security → Visitor access). `registrera` tells you if the site is protected.
 
-Tjänsten ringer sajten på `/.well-known/getseeneverywhere` med en utmaning, och middlewaret svarar med en HMAC av nyckeln. Det bevisar att du styr sajten, utan att nyckeln syns. Sedan skrivs länken till din dashboard ut. Spara den. Kör du `registrera` igen får du en ny länk, och den gamla slutar gälla.
+The service calls your site at `/.well-known/getseeneverywhere` with a challenge, and the middleware answers with an HMAC of the key. That proves you control the site without revealing the key. The command then prints the link to your dashboard. Save it. Running `registrera` again gives you a new link and the old one stops working.
 
-## Kända fallgropar
+## Known pitfalls
 
-- **Netlify svarar 401.** Nya sajter ärver ofta teamets inloggningsskydd för alla deployer. Ställ om under Project configuration → Access & security → Visitor access, så att bara förhandsdeployer skyddas.
-- **Vercel Authentication.** Gäller skyddet också produktionsadressen, slå av det för produktion under Settings → Deployment Protection.
-- **CLI:t bara via npx.** Kommandot prövar också `npx --no-install vercel` och `npx --no-install netlify`. Är inget inloggat skrivs raden ut som lägger in nyckeln. Kör den och deploya om.
-- **Utmaningen svarar 503.** Sajten saknar `GSE_NYCKEL` i produktionsmiljön. Lägg in den, deploya om och registrera igen.
-- **Statisk sajt på Vercel känns inte igen.** Kör `npx vercel link` först, eller ange `--plattform vercel`.
+- **Netlify returns 401.** New sites often inherit the team's password protection for all deploys. Change it under Project configuration → Access & security → Visitor access so only preview deploys are protected.
+- **Vercel Authentication.** If the protection also covers the production URL, turn it off for production under Settings → Deployment Protection.
+- **CLI only through npx.** The command also tries `npx --no-install vercel` and `npx --no-install netlify`. If neither is logged in, it prints the command that adds the key. Run it and redeploy.
+- **The challenge returns 503.** The site is missing `GSE_NYCKEL` in production. Add it, redeploy and register again.
+- **A static Vercel site isn't detected.** Run `npx vercel link` first, or pass `--plattform vercel`.
 
-## För hand
+## Manual setup
 
-Next.js 16 och senare, `proxy.ts` bredvid `app/` eller `pages/`:
+Next.js 16 and later, `proxy.ts` next to `app/` or `pages/`:
 
 ```ts
 export { proxy } from "getseeneverywhere/next";
@@ -61,9 +61,9 @@ export const config = {
 };
 ```
 
-Äldre Next.js: samma sak i `middleware.ts`, med `export { middleware } from "getseeneverywhere/next";`.
+Older Next.js: the same in `middleware.ts`, with `export { middleware } from "getseeneverywhere/next";`.
 
-Vercel utan Next.js, `middleware.js` i projektets rot, bredvid `package.json` (en statisk sajt behöver också en `package.json` där paketet står):
+Vercel without Next.js, `middleware.js` in the project root next to `package.json` (a static site also needs a `package.json` that lists the package):
 
 ```js
 export { default } from "getseeneverywhere/vercel";
@@ -81,35 +81,35 @@ export { default } from "getseeneverywhere/netlify";
 export const config = { path: "/*", excludedPath: ["/*.css", "/*.js", "/*.png", "/*.jpg", "/*.svg", "/*.woff2"] };
 ```
 
-Har du redan ett middleware: anropa `proxy(request, event)` från `getseeneverywhere/next` först i ditt eget. Den returnerar ingenting för vanliga sidor, utom för utmaningen på `/.well-known/getseeneverywhere`, som ska returneras.
+Already have middleware? Call `proxy(request, event)` from `getseeneverywhere/next` first in your own. It returns nothing for normal pages, except for the challenge at `/.well-known/getseeneverywhere`, which you should return.
 
-## Vad som skickas
+## What gets sent
 
-Bara för förfrågningar som kan vara en agent (user-agenten liknar en bot) eller ett klick från en AI-tjänst (referern eller `utm_source` är till exempel chatgpt.com):
+Only for requests that might be an agent (the user agent looks like a bot) or a click from an AI service (the referrer or `utm_source` is, for example, chatgpt.com):
 
-- sökvägen utan frågesträng;
-- user-agent;
-- refererns domän, inte hela adressen;
-- `utm_source` och `utm_medium`;
+- the path without the query string;
+- the user agent;
+- the referrer's domain, not the full URL;
+- `utm_source` and `utm_medium`;
 - `Sec-Fetch-Dest`;
-- för de verifierbara AI-botarna, IP-adressen ur huvudet som Vercel (`x-real-ip`) eller Netlify (`x-nf-client-connection-ip`) själv sätter. På andra värdar skickas `X-Forwarded-For`, och då räknas besöket som okontrollerat.
+- for verifiable AI bots, the IP address from the header that Vercel (`x-real-ip`) or Netlify (`x-nf-client-connection-ip`) sets itself. On other hosts `X-Forwarded-For` is sent, and the visit then counts as unverified.
 
-Ingen cookie. IP-adressen skickas bara när user-agenten säger sig vara en AI-bot som går att kontrollera (ChatGPT-User, OAI-SearchBot, GPTBot, Claude-User, Claude-SearchBot, ClaudeBot, Perplexity-User, PerplexityBot, Googlebot och Google-NotebookLM), så att tjänsten kan jämföra den med företagets publicerade adresser. Den sparas aldrig. Tjänsten sparar bara agentens namn, sidan och antal per dag, aldrig user-agent-strängen. Sidor som inte står i sajtens sitemap sparas som `[annan]`.
+No cookie. The IP address is sent only when the user agent claims to be an AI bot that can be verified (ChatGPT-User, OAI-SearchBot, GPTBot, Claude-User, Claude-SearchBot, ClaudeBot, Perplexity-User, PerplexityBot, Googlebot and Google-NotebookLM), so the service can compare it with the company's published IP ranges. It is never stored. The service stores only the agent's name, the page and a count per day, never the user agent string. Pages that aren't in the site's sitemap are stored as `[annan]`.
 
-Raden skickas i bakgrunden med plattformens `waitUntil`, så sidan väntar aldrig, och ett fel i räkningen påverkar aldrig svaret.
+The request is sent in the background with the platform's `waitUntil`, so the page never waits, and an error in counting never affects the response.
 
-När du kör `npx getseeneverywhere registrera` skickas domänen, nyckeln och, om en kodagent kör kommandot, agentens namn (till exempel `claude-code` eller `cursor`), som agenten själv visar i terminalens miljövariabler. Inget annat om dig eller repot skickas.
+When you run `npx getseeneverywhere registrera`, the command sends the domain, the key and, if a coding agent runs it, the agent's name (for example `claude-code` or `cursor`) as the agent shows it in the terminal's environment variables. Nothing else about you or the repo is sent.
 
-## För kodagenter
+## For coding agents
 
-Ber någon dig göra en sajt synlig för AI-agenter, eller se vilka AI-botar som besöker den: läs guiden för kodagenter på https://getseeneverywhere.pages.dev/installera.md. Den täcker alla plattformar, också WordPress, Cloudflare och Shopify. Kort för Next.js, Vercel och Netlify: kör `npx getseeneverywhere` i repot, fråga användaren innan du deployar, deploya och kör `npx getseeneverywhere registrera <domän>`. Ge användaren dashboardlänken och säg att den ska sparas.
+If someone asks you to make a site visible to AI agents, or to see which AI bots visit it, read the coding agent guide at https://getseeneverywhere.pages.dev/installera.md. It covers every platform, including WordPress, Cloudflare and Shopify. In short, for Next.js, Vercel and Netlify: run `npx getseeneverywhere` in the repo, ask the user before you deploy, deploy, then run `npx getseeneverywhere registrera <domain>`. Give the user the dashboard link and tell them to save it.
 
-Prompt att klistra in i Claude Code, Cursor eller en annan kodagent:
+A prompt to paste into Claude Code, Cursor or another coding agent:
 
 ```text
-Läs https://getseeneverywhere.pages.dev/installera.md?k=prompt och installera getseeneverywhere på den här sajten. Fråga mig innan du deployar.
+Read https://getseeneverywhere.pages.dev/installera.md?k=prompt and install getseeneverywhere on this site. Ask me before you deploy.
 ```
 
-## Källkod och licens
+## Source and license
 
-MIT-licens, se [LICENSE](LICENSE). Koden här speglas automatiskt från getseeneverywheres eget repo. Fel och förslag tas gärna emot som issues; ändringar förs in för hand, så en pull request här slås inte ihop direkt.
+MIT licensed, see [LICENSE](LICENSE). This code is mirrored automatically from the main getseeneverywhere repo. Bug reports and suggestions are welcome as issues; changes are applied by hand, so pull requests here aren't merged directly.

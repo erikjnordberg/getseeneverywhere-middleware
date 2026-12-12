@@ -140,10 +140,10 @@ test("förkontrollen förklarar inloggningsskydd, saknad nyckel och 404, och sl�
     assert.equal(init.redirect, "manual");
     return new Response(text, { status, headers: huvud });
   };
-  assert.match(await forkontroll("exempel.se", svar(401, "<title>Login Redirect</title> app.netlify.com/edge-access", { server: "Netlify" })), /Netlifys inloggningsskydd/);
-  assert.match(await forkontroll("exempel.se", svar(401, "", { server: "Vercel" })), /Vercels inloggningsskydd/);
-  assert.match(await forkontroll("exempel.se", svar(403)), /inloggning/);
-  assert.match(await forkontroll("exempel.se", svar(503, JSON.stringify({ fel: "GSE_NYCKEL saknas eller utmaningen är tom." }))), /saknar GSE_NYCKEL/);
+  assert.match(await forkontroll("exempel.se", svar(401, "<title>Login Redirect</title> app.netlify.com/edge-access", { server: "Netlify" })), /Netlify's password protection/);
+  assert.match(await forkontroll("exempel.se", svar(401, "", { server: "Vercel" })), /Vercel Authentication/);
+  assert.match(await forkontroll("exempel.se", svar(403)), /login/);
+  assert.match(await forkontroll("exempel.se", svar(503, JSON.stringify({ fel: "GSE_NYCKEL is missing or the challenge is empty." }))), /missing GSE_NYCKEL/);
   assert.match(await forkontroll("exempel.se", svar(404)), /404/);
   assert.equal(await forkontroll("exempel.se", svar(200, JSON.stringify({ svar: "a".repeat(64) }))), null);
   assert.equal(await forkontroll("exempel.se", async () => { throw new Error("nät"); }), null);
