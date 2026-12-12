@@ -20,7 +20,7 @@ export default async function getseeneverywhere(request, context) {
   }
   const svar = await context.next();
   try {
-    skicka(request, nyckel(), (p) => context?.waitUntil?.(p), { status: svar.status });
+    skicka(request, nyckel(), (p) => context?.waitUntil?.(p), { status: svar.status, plattform: "netlify" });
   } catch {
     // Sidan ska alltid fungera, även om räkningen inte gör det.
   }

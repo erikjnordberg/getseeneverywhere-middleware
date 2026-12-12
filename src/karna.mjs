@@ -9,8 +9,9 @@
  *    att nyckeln syns.
  * 2. Raden. En förfrågan som kan vara en agent eller ett klick från en
  *    AI-tjänst skickas till tjänsten, med samma regler och fält som
- *    botloggen i paket/botlogg/ och WordPress-pluginet. Ingen IP-adress och
- *    ingen cookie skickas.
+ *    botloggen i paket/botlogg/ och WordPress-pluginet. Ingen cookie skickas,
+ *    och IP-adressen bara för besök som säger sig vara en verifierbar
+ *    AI-bot (spec 022), från huvuden som plattformen själv sätter.
  *
  * Inget här får påverka sajtens svar: allt fel fångas, och raden skickas i
  * bakgrunden med plattformens waitUntil.
@@ -57,26 +58,40 @@ export async function svaraUtmaning(request, nyckel) {
  * Raden till tjänsten, eller null om förfrågan inte räknas. Med status 404
  * blir sökvägen [annan], som i WordPress-pluginet.
  */
-export function radFor(request, { status = null } = {}) {
+export function radFor(request, { status = null, plattform = null } = {}) {
   try {
     const sokvag = new URL(request.url).pathname;
     if (sokvag.startsWith("/_next/") || FILER.test(sokvag)) return null;
     const rakning = vadRaknas(request, ALLA);
     if (!rakning) return null;
     if (status === 404) rakning.sokvag = ANNAN_SOKVAG;
-    return radTillTjansten(request, rakning);
+    return radTillTjansten(request, rakning, plattform);
   } catch {
     return null;
   }
 }
 
 /**
+ * Plattformen enligt miljön, inte enligt huvuden som besökaren kan skicka.
+ * Vercel sätter VERCEL och Netlify NETLIFY eller globalen Netlify.
+ */
+export function plattformFranMiljo() {
+  try {
+    if (globalThis.process?.env?.VERCEL) return "vercel";
+    if (globalThis.Netlify || globalThis.process?.env?.NETLIFY) return "netlify";
+  } catch {
+    // En miljö utan process.env är okänd.
+  }
+  return null;
+}
+
+/**
  * Skickar raden i bakgrunden. vanta är plattformens waitUntil; saknas den
  * skickas raden ändå, men utan löfte om att hinna fram.
  */
-export function skicka(request, nyckel, vanta, { status = null, fetchFn = fetch } = {}) {
+export function skicka(request, nyckel, vanta, { status = null, plattform = null, fetchFn = fetch } = {}) {
   if (!nyckel) return;
-  const rad = radFor(request, { status });
+  const rad = radFor(request, { status, plattform });
   if (!rad) return;
   const jobb = skickaTillTjansten(nyckel, rad, fetchFn);
   try {

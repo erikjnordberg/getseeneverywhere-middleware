@@ -8,14 +8,14 @@
  * sitemapen. Funktionen returnerar ingenting, så att förfrågan går vidare
  * oförändrad.
  */
-import { arUtmaning, skicka, svaraUtmaning } from "./karna.mjs";
+import { arUtmaning, plattformFranMiljo, skicka, svaraUtmaning } from "./karna.mjs";
 
 const nyckel = () => globalThis.process?.env?.GSE_NYCKEL;
 
 export function proxy(request, event) {
   try {
     if (arUtmaning(request)) return svaraUtmaning(request, nyckel());
-    skicka(request, nyckel(), (p) => event?.waitUntil?.(p));
+    skicka(request, nyckel(), (p) => event?.waitUntil?.(p), { plattform: plattformFranMiljo() });
   } catch {
     // Sidan ska alltid fungera, även om räkningen inte gör det.
   }

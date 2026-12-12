@@ -91,9 +91,10 @@ Bara för förfrågningar som kan vara en agent (user-agenten liknar en bot) ell
 - user-agent;
 - refererns domän, inte hela adressen;
 - `utm_source` och `utm_medium`;
-- `Sec-Fetch-Dest`.
+- `Sec-Fetch-Dest`;
+- för de verifierbara AI-botarna, IP-adressen ur huvudet som Vercel (`x-real-ip`) eller Netlify (`x-nf-client-connection-ip`) själv sätter. På andra värdar skickas `X-Forwarded-For`, och då räknas besöket som okontrollerat.
 
-Ingen IP-adress och ingen cookie. Tjänsten sparar bara agentens namn, sidan och antal per dag, aldrig user-agent-strängen. Sidor som inte står i sajtens sitemap sparas som `[annan]`.
+Ingen cookie. IP-adressen skickas bara när user-agenten säger sig vara en AI-bot som går att kontrollera (ChatGPT-User, OAI-SearchBot, GPTBot, Claude-User, Claude-SearchBot, ClaudeBot, Perplexity-User, PerplexityBot, Googlebot och Google-NotebookLM), så att tjänsten kan jämföra den med företagets publicerade adresser. Den sparas aldrig. Tjänsten sparar bara agentens namn, sidan och antal per dag, aldrig user-agent-strängen. Sidor som inte står i sajtens sitemap sparas som `[annan]`.
 
 Raden skickas i bakgrunden med plattformens `waitUntil`, så sidan väntar aldrig, och ett fel i räkningen påverkar aldrig svaret.
 

@@ -14,7 +14,9 @@
  * prövar det mot en fixtur.
  *
  * Bara etiketter och antal: ingen user-agent-sträng, ingen IP och ingen
- * referer-URL sparas. Inga beroenden, så att filen går att köra både i en
+ * referer-URL sparas. Till tjänsten skickas IP-adressen bara för besök som
+ * säger sig vara en av de verifierbara botarna (spec 022), och tjänsten
+ * sparar den aldrig. Inga beroenden, så att filen går att köra både i en
  * Pages Function och i node --test.
  */
 
@@ -244,10 +246,38 @@ export async function skriv(db, sajt, rakning) {
 export const TJANST_RAD = "https://getseeneverywhere.pages.dev/api/rad";
 
 /**
- * Fälten tjänsten klassar, med samma sökväg som botloggen räknade. Bara
- * refererns domän skickas, aldrig hela adressen, och ingen IP.
+ * Botarna som tjänsten kan verifiera mot företagens IP-listor (spec 022).
+ * Samma botar som i app/src/verifiering/; ett test prövar det.
  */
-export function radTillTjansten(request, rakning) {
+export const VERIFIERBARA =
+  /ChatGPT-User|OAI-SearchBot|GPTBot|Claude-User|Claude-SearchBot|ClaudeBot|Perplexity-User|PerplexityBot|Googlebot|Google-NotebookLM/i;
+
+/**
+ * Besökarens adress, bara från huvuden som plattformen själv sätter och
+ * som besökaren inte kan skicka in. Utan känd plattform skickas bara
+ * X-Forwarded-For som ip_vidare, och då blir besöket okontrollerat.
+ */
+export function adressFalt(headers, plattform) {
+  const direkt =
+    plattform === "cloudflare"
+      ? headers.get("cf-connecting-ip")
+      : plattform === "vercel"
+        ? headers.get("x-real-ip")
+        : plattform === "netlify"
+          ? headers.get("x-nf-client-connection-ip")
+          : null;
+  if (direkt) return { ip: direkt.slice(0, 45) };
+  const vidare = headers.get("x-forwarded-for");
+  return vidare ? { ip_vidare: vidare.slice(0, 200) } : {};
+}
+
+/**
+ * Fälten tjänsten klassar, med samma sökväg som botloggen räknade. Bara
+ * refererns domän skickas, aldrig hela adressen. IP-adressen skickas bara
+ * för de verifierbara botarna (spec 022). plattform är "cloudflare",
+ * "vercel", "netlify" eller null.
+ */
+export function radTillTjansten(request, rakning, plattform = null) {
   const url = new URL(request.url);
   let referer = null;
   try {
@@ -256,7 +286,7 @@ export function radTillTjansten(request, rakning) {
   } catch {
     // En referer som inte är en adress skickas inte.
   }
-  return {
+  const rad = {
     sokvag: rakning.sokvag,
     ua: request.headers.get("user-agent"),
     referer,
@@ -264,6 +294,9 @@ export function radTillTjansten(request, rakning) {
     utm_medium: url.searchParams.get("utm_medium"),
     dest: request.headers.get("sec-fetch-dest"),
   };
+  const ua = request.headers.get("user-agent");
+  if (rakning.tabell === "agent" && ua && VERIFIERBARA.test(ua)) Object.assign(rad, adressFalt(request.headers, plattform));
+  return rad;
 }
 
 /** Skickar raden till tjänsten. Kastar aldrig, och sidan väntar aldrig på den. */
@@ -300,7 +333,7 @@ export function skapaMiddleware(kanda) {
       const nyckel = context.env?.GSE_NYCKEL;
       if (nyckel) {
         const rakning = vadRaknas(context.request, kanda);
-        if (rakning) context.waitUntil(skickaTillTjansten(nyckel, radTillTjansten(context.request, rakning)));
+        if (rakning) context.waitUntil(skickaTillTjansten(nyckel, radTillTjansten(context.request, rakning, "cloudflare")));
       }
     } catch (err) {
       console.error("botlogg:", err?.message ?? err);

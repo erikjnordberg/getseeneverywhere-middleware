@@ -146,3 +146,35 @@ test(
     await Promise.all(v.lista);
   })
 );
+
+// --- Spec 022: IP-adressen för verifieringen ----------------------------------
+
+test("IP-adressen skickas bara för verifierbara botar, och bara från plattformens egna huvuden", () => {
+  const huvud = { "user-agent": GPTBOT, "x-real-ip": "20.171.207.10", "x-nf-client-connection-ip": "20.171.207.11", "cf-connecting-ip": "20.171.207.12", "x-forwarded-for": "1.1.1.1, 20.171.207.13" };
+  assert.equal(radFor(req("/a/", huvud), { plattform: "vercel" }).ip, "20.171.207.10");
+  assert.equal(radFor(req("/a/", huvud), { plattform: "netlify" }).ip, "20.171.207.11");
+  const okand = radFor(req("/a/", huvud));
+  assert.equal(okand.ip, undefined, "okänd plattform: inget ip");
+  assert.equal(okand.ip_vidare, "1.1.1.1, 20.171.207.13");
+
+  // Bytespider kan inte verifieras och skickar ingen adress.
+  const bytespider = radFor(req("/a/", { ...huvud, "user-agent": "Bytespider" }), { plattform: "vercel" });
+  assert.equal(bytespider.ip, undefined);
+  assert.equal(bytespider.ip_vidare, undefined);
+  // Ett klick från en människa skickar aldrig adressen.
+  const klick = radFor(req("/a/?utm_source=chatgpt.com", { ...huvud, "user-agent": CHROME, "sec-fetch-dest": "document" }), { plattform: "vercel" });
+  assert.equal(klick.ip, undefined);
+  assert.equal(klick.ip_vidare, undefined);
+});
+
+test("Vercel- och Netlify-adaptrarna anger sin plattform", medFalskFetch(async (anrop) => {
+  const v = vantande();
+  vercel(req("/a/", { "user-agent": GPTBOT, "x-real-ip": "20.171.207.10" }), v);
+  await Promise.all(v.lista);
+  assert.equal(JSON.parse(anrop[0].init.body).ip, "20.171.207.10");
+
+  const n = vantande();
+  await netlify(req("/b/", { "user-agent": GPTBOT, "x-nf-client-connection-ip": "20.171.207.11" }), { next: async () => new Response("ok"), waitUntil: n.waitUntil });
+  await Promise.all(n.lista);
+  assert.equal(JSON.parse(anrop[1].init.body).ip, "20.171.207.11");
+}));

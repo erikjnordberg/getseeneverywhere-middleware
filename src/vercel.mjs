@@ -16,7 +16,7 @@ const vidare = () => new Response(null, { headers: { "x-middleware-next": "1" } 
 export default function middleware(request, context) {
   try {
     if (arUtmaning(request)) return svaraUtmaning(request, nyckel());
-    skicka(request, nyckel(), (p) => context?.waitUntil?.(p));
+    skicka(request, nyckel(), (p) => context?.waitUntil?.(p), { plattform: "vercel" });
   } catch {
     // Sidan ska alltid fungera, även om räkningen inte gör det.
   }
