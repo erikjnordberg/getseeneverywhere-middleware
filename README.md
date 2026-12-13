@@ -93,6 +93,7 @@ Only for requests that might be an agent (the user agent looks like a bot) or a 
 - `utm_source` and `utm_medium`;
 - `Sec-Fetch-Dest`;
 - for verifiable AI bots, the IP address from the header that Vercel (`x-real-ip`) or Netlify (`x-nf-client-connection-ip`) sets itself. On other hosts `X-Forwarded-For` is sent, and the visit then counts as unverified.
+- on Netlify, for agents, the page's status code and the response time in milliseconds, so the dashboard can show which pages fail or are slow for agents. Next.js middleware can't see the status code, so on Vercel neither is sent.
 
 No cookie. The IP address is sent only when the user agent claims to be an AI bot that can be verified (ChatGPT-User, OAI-SearchBot, GPTBot, Claude-User, Claude-SearchBot, ClaudeBot, Perplexity-User, PerplexityBot, Googlebot and Google-NotebookLM), so the service can compare it with the company's published IP ranges. It is never stored. The service stores only the agent's name, the page and a count per day, never the user agent string. Pages that aren't in the site's sitemap are stored as `[annan]`.
 

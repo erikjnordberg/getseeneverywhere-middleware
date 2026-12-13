@@ -56,16 +56,22 @@ export async function svaraUtmaning(request, nyckel) {
 
 /**
  * Raden till tjänsten, eller null om förfrågan inte räknas. Med status 404
- * blir sökvägen [annan], som i WordPress-pluginet.
+ * blir sökvägen [annan], som i WordPress-pluginet. För agenter följer
+ * statuskoden och svarstiden med när plattformen ser dem (spec 025).
  */
-export function radFor(request, { status = null, plattform = null } = {}) {
+export function radFor(request, { status = null, ms = null, plattform = null } = {}) {
   try {
     const sokvag = new URL(request.url).pathname;
     if (sokvag.startsWith("/_next/") || FILER.test(sokvag)) return null;
     const rakning = vadRaknas(request, ALLA);
     if (!rakning) return null;
     if (status === 404) rakning.sokvag = ANNAN_SOKVAG;
-    return radTillTjansten(request, rakning, plattform);
+    const rad = radTillTjansten(request, rakning, plattform);
+    if (rad && rakning.tabell === "agent") {
+      if (Number.isInteger(status) && status >= 100 && status <= 599) rad.status = status;
+      if (Number.isInteger(ms) && ms >= 0 && ms <= 120_000) rad.ms = ms;
+    }
+    return rad;
   } catch {
     return null;
   }
@@ -89,9 +95,9 @@ export function plattformFranMiljo() {
  * Skickar raden i bakgrunden. vanta är plattformens waitUntil; saknas den
  * skickas raden ändå, men utan löfte om att hinna fram.
  */
-export function skicka(request, nyckel, vanta, { status = null, plattform = null, fetchFn = fetch } = {}) {
+export function skicka(request, nyckel, vanta, { status = null, ms = null, plattform = null, fetchFn = fetch } = {}) {
   if (!nyckel) return;
-  const rad = radFor(request, { status, plattform });
+  const rad = radFor(request, { status, ms, plattform });
   if (!rad) return;
   const jobb = skickaTillTjansten(nyckel, rad, fetchFn);
   try {

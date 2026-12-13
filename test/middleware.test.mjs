@@ -178,3 +178,31 @@ test("Vercel- och Netlify-adaptrarna anger sin plattform", medFalskFetch(async (
   await Promise.all(n.lista);
   assert.equal(JSON.parse(anrop[1].init.body).ip, "20.171.207.11");
 }));
+
+// --- Spec 025: statuskod och svarstid -----------------------------------------
+
+test("Netlify skickar statuskod och svarstid för agenter, inte för klick", medFalskFetch(async (anrop) => {
+  const v = vantande();
+  await netlify(req("/pris/", { "user-agent": GPTBOT }), { next: async () => new Response("fel", { status: 503 }), waitUntil: v.waitUntil });
+  await Promise.all(v.lista);
+  const rad = JSON.parse(anrop[0].init.body);
+  assert.equal(rad.status, 503);
+  assert.ok(Number.isInteger(rad.ms) && rad.ms >= 0);
+
+  const k = vantande();
+  await netlify(req("/a/?utm_source=chatgpt.com", { "user-agent": CHROME, "sec-fetch-dest": "document" }), { next: async () => new Response("ok"), waitUntil: k.waitUntil });
+  await Promise.all(k.lista);
+  const klick = JSON.parse(anrop[1].init.body);
+  assert.equal(klick.status, undefined);
+  assert.equal(klick.ms, undefined);
+}));
+
+test("Next.js och Vercel skickar ingen statuskod", medFalskFetch(async (anrop) => {
+  const v = vantande();
+  vercel(req("/a/", { "user-agent": GPTBOT }), v);
+  await Promise.all(v.lista);
+  const rad = JSON.parse(anrop[0].init.body);
+  assert.equal(rad.status, undefined);
+  assert.equal(rad.ms, undefined);
+  assert.equal(radFor(req("/a/", { "user-agent": GPTBOT }), { status: "200", ms: -1 }).status, undefined);
+}));

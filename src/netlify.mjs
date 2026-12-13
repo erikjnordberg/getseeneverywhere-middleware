@@ -4,7 +4,8 @@
  *   export { default } from "getseeneverywhere/netlify";
  *   export const config = { path: "/*", excludedPath: [...] };   // se README
  *
- * Netlify ger svaret från sajten, så ett 404 blir [annan] redan här.
+ * Netlify ger svaret från sajten, så ett 404 blir [annan] redan här, och
+ * statuskoden och svarstiden följer med agenternas rader (spec 025).
  */
 import { arUtmaning, skicka, svaraUtmaning } from "./karna.mjs";
 
@@ -18,9 +19,11 @@ export default async function getseeneverywhere(request, context) {
       return undefined;
     }
   }
+  const start = Date.now();
   const svar = await context.next();
   try {
-    skicka(request, nyckel(), (p) => context?.waitUntil?.(p), { status: svar.status, plattform: "netlify" });
+    const ms = Date.now() - start;
+    skicka(request, nyckel(), (p) => context?.waitUntil?.(p), { status: svar.status, ms, plattform: "netlify" });
   } catch {
     // Sidan ska alltid fungera, även om räkningen inte gör det.
   }
