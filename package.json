@@ -4,7 +4,7 @@
   "description": "See which AI agents visit your site. The getseeneverywhere bot log as middleware for Next.js, Vercel and Netlify.",
   "type": "module",
   "license": "MIT",
-  "homepage": "https://getseeneverywhere.pages.dev",
+  "homepage": "https://aibotlens.com",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/erikjnordberg/getseeneverywhere-middleware.git"
