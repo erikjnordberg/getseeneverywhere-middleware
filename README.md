@@ -1,14 +1,14 @@
-# getseeneverywhere
+# AI Bot Lens
 
-See which AI agents visit your site: ChatGPT, Claude, Perplexity, Gemini and the rest, per page and week, plus how many visitors come from AI services. This package adds the [getseeneverywhere](https://getseeneverywhere.pages.dev) bot log to your site's own middleware on Next.js, Vercel and Netlify, free plans included.
+See which AI agents visit your site: ChatGPT, Claude, Perplexity, Gemini and the rest, per page and week, plus how many visitors come from AI services. This package adds the [AI Bot Lens](https://aibotlens.com) bot log to your site's own middleware on Next.js, Vercel and Netlify, free plans included.
 
 AI bots rarely run JavaScript, so they don't show up in Google Analytics or any other browser script. They only show up where the site is served, and that is where this package counts them.
 
-Full quick start: https://getseeneverywhere.pages.dev/utvecklare/
+Full quick start: https://aibotlens.com/utvecklare/
 
 ## Try it first
 
-The test site https://gse-prov-vercel.vercel.app has the package installed. Fetch it as Claude-User (Claude fetching a page for someone who asked), and your visit shows up on [the test site's dashboard](https://getseeneverywhere.pages.dev/demo/?sajt=gse-prov-vercel.vercel.app) within seconds:
+The test site https://gse-prov-vercel.vercel.app has the package installed. Fetch it as Claude-User (Claude fetching a page for someone who asked), and your visit shows up on [the test site's dashboard](https://aibotlens.com/demo/?sajt=gse-prov-vercel.vercel.app) within seconds:
 
 ```sh
 curl -A "Claude-User/1.0" https://gse-prov-vercel.vercel.app/
@@ -103,14 +103,14 @@ When you run `npx getseeneverywhere registrera`, the command sends the domain, t
 
 ## For coding agents
 
-If someone asks you to make a site visible to AI agents, or to see which AI bots visit it, read the coding agent guide at https://getseeneverywhere.pages.dev/installera.md. It covers every platform, including WordPress, Cloudflare and Shopify. In short, for Next.js, Vercel and Netlify: run `npx getseeneverywhere` in the repo, ask the user before you deploy, deploy, then run `npx getseeneverywhere registrera <domain>`. Give the user the dashboard link and tell them to save it.
+If someone asks you to make a site visible to AI agents, or to see which AI bots visit it, read the coding agent guide at https://aibotlens.com/installera.md. It covers every platform, including WordPress, Cloudflare and Shopify. In short, for Next.js, Vercel and Netlify: run `npx getseeneverywhere` in the repo, ask the user before you deploy, deploy, then run `npx getseeneverywhere registrera <domain>`. Give the user the dashboard link and tell them to save it.
 
 A prompt to paste into Claude Code, Cursor or another coding agent:
 
 ```text
-Read https://getseeneverywhere.pages.dev/installera.md?k=prompt and install getseeneverywhere on this site. Ask me before you deploy.
+Read https://aibotlens.com/installera.md?k=prompt and install AI Bot Lens on this site. Ask me before you deploy.
 ```
 
 ## Source and license
 
-MIT licensed, see [LICENSE](LICENSE). This code is mirrored automatically from the main getseeneverywhere repo. Bug reports and suggestions are welcome as issues; changes are applied by hand, so pull requests here aren't merged directly.
+MIT licensed, see [LICENSE](LICENSE). This code is mirrored automatically from the main AI Bot Lens repo. Bug reports and suggestions are welcome as issues; changes are applied by hand, so pull requests here aren't merged directly.

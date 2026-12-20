@@ -69,7 +69,7 @@ test("varnar när .env.local inte är undantagen i .gitignore", () => {
 test("registreringen skickar domän, nyckel och installation och ger tjänstens fel vidare", async () => {
   let kropp;
   const ok = await registrera("exempel.se", "n".repeat(64), async (url, init) => {
-    assert.equal(url, "https://getseeneverywhere.pages.dev/api/registrera");
+    assert.equal(url, "https://aibotlens.com/api/registrera");
     kropp = JSON.parse(init.body);
     return new Response(JSON.stringify({ doman: "exempel.se", dashboard: "https://x/sajt/#t" }));
   }, null);

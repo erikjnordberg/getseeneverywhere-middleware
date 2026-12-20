@@ -19,7 +19,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { randomBytes } from "node:crypto";
 
-export const TJANST = "https://getseeneverywhere.pages.dev";
+export const TJANST = "https://aibotlens.com";
 export const PAKET = "getseeneverywhere";
 const NYCKEL_RAD = /^GSE_NYCKEL=([A-Za-z0-9_-]{32,128})\s*$/m;
 
