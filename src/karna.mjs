@@ -17,7 +17,7 @@
  * bakgrunden med plattformens waitUntil.
  */
 
-import { ANNAN_SOKVAG, radTillTjansten, skickaTillTjansten, vadRaknas } from "./agents.mjs";
+import { ANNAN_SOKVAG, VERIFIERBARA, radTillTjansten, skickaTillTjansten, vadRaknas } from "./agents.mjs";
 
 export const UTMANINGSVAG = "/.well-known/getseeneverywhere";
 
@@ -54,10 +54,16 @@ export async function svaraUtmaning(request, nyckel) {
   return new Response(JSON.stringify({ svar: await hmac(nyckel, utmaning) }), { status: 200, headers: huvud });
 }
 
+/** Agenterna vars 404-adresser skickas: de som hämtar åt användare, AI-sök och Googlebot. */
+const saknadSkickas = ({ agent, kategori }, ua) =>
+  VERIFIERBARA.test(ua ?? "") && (kategori === "anvandare" || kategori === "ai-sok" || agent === "Googlebot");
+
 /**
  * Raden till tjänsten, eller null om förfrågan inte räknas. Med status 404
  * blir sökvägen [annan], som i WordPress-pluginet. För agenter följer
  * statuskoden och svarstiden med när plattformen ser dem (spec 025).
+ * Adressen till sidan som saknas skickas i saknad (spec 068), bara för
+ * klick och för verifierbara agenter som inte är träningsbotar.
  */
 export function radFor(request, { status = null, ms = null, plattform = null } = {}) {
   try {
@@ -67,6 +73,7 @@ export function radFor(request, { status = null, ms = null, plattform = null } =
     if (!rakning) return null;
     if (status === 404) rakning.sokvag = ANNAN_SOKVAG;
     const rad = radTillTjansten(request, rakning, plattform);
+    if (rad && status === 404 && sokvag.length <= 200 && (rakning.tabell === "klick" || saknadSkickas(rakning, rad.ua))) rad.saknad = sokvag;
     if (rad && rakning.tabell === "agent") {
       if (Number.isInteger(status) && status >= 100 && status <= 599) rad.status = status;
       if (Number.isInteger(ms) && ms >= 0 && ms <= 120_000) rad.ms = ms;

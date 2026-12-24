@@ -61,6 +61,17 @@ test("404 blir [annan] när statuskoden är känd", () => {
   assert.equal(radFor(req("/wp-config.php", { "user-agent": GPTBOT }), { status: 404 }).sokvag, "[annan]");
 });
 
+test("404: adressen skickas i saknad, bara för klick och verifierbara agenter utom träningsbotar (spec 068)", () => {
+  const saknad = (ua, extra = {}, status = 404, vag = "/gammal/?namn=anna") => radFor(req(vag, { "user-agent": ua, ...extra }), { status }).saknad;
+  assert.equal(saknad("ChatGPT-User/1.0"), "/gammal/");
+  assert.equal(saknad("Googlebot/2.1"), "/gammal/");
+  assert.equal(saknad(CHROME, { referer: "https://chatgpt.com/", "sec-fetch-dest": "document" }), "/gammal/");
+  for (const ua of [GPTBOT, "Bytespider", "DuckAssistBot/1.0"]) assert.equal(saknad(ua), undefined, ua);
+  assert.equal(saknad("ChatGPT-User/1.0", {}, 200), undefined);
+  assert.equal(saknad("ChatGPT-User/1.0", {}, null), undefined, "Next.js och Vercel ser inte statusen");
+  assert.equal(saknad("ChatGPT-User/1.0", {}, 404, `/${"a".repeat(200)}`), undefined);
+});
+
 test("utan nyckel skickas ingenting", () => {
   let skickat = false;
   skicka(req("/", { "user-agent": GPTBOT }), undefined, () => (skickat = true));
