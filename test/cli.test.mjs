@@ -1,9 +1,11 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
+import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { KODAGENTER, forkontroll, gitIgnorerarEnv, handkommando, hittaCli, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel, vilkenKodagent } from "../cli.mjs";
+import { KODAGENTER, forkontroll, gitIgnorerarEnv, handkommando, hittaCli, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel, tolkaArgument, vilkenKodagent } from "../cli.mjs";
 
 const katalog = (filer = {}) => {
   const k = mkdtempSync(join(tmpdir(), "gse-"));
@@ -147,4 +149,26 @@ test("förkontrollen förklarar inloggningsskydd, saknad nyckel och 404, och sl�
   assert.match(await forkontroll("exempel.se", svar(404)), /404/);
   assert.equal(await forkontroll("exempel.se", svar(200, JSON.stringify({ svar: "a".repeat(64) }))), null);
   assert.equal(await forkontroll("exempel.se", async () => { throw new Error("nät"); }), null);
+});
+
+test("register och --platform är namnen, och de svenska fungerar fortfarande (spec 110)", () => {
+  for (const kommando of ["register", "registrera"]) {
+    assert.deepEqual(tolkaArgument([kommando, "exempel.se"]), { kommando: "register", doman: "exempel.se", plattform: undefined });
+  }
+  for (const val of ["--platform", "--plattform"]) {
+    assert.deepEqual(tolkaArgument([val, "vercel"]), { kommando: undefined, doman: undefined, plattform: "vercel" });
+    assert.deepEqual(tolkaArgument([val, "vercel", "register", "exempel.se"]), { kommando: "register", doman: "exempel.se", plattform: "vercel" });
+  }
+  assert.deepEqual(tolkaArgument([]), { kommando: undefined, doman: undefined, plattform: undefined });
+});
+
+test("kommandot tar emot båda namnen när det körs på riktigt, och hjälpen visar det engelska", () => {
+  const cli = fileURLToPath(new URL("../cli.mjs", import.meta.url));
+  const korCli = (...argument) => spawnSync(process.execPath, [cli, ...argument], { cwd: katalog(), encoding: "utf8" });
+  for (const kommando of ["register", "registrera"]) {
+    const svar = korCli(kommando);
+    assert.equal(svar.status, 1);
+    assert.match(svar.stderr, /Give the domain: npx getseeneverywhere register example\.com/);
+  }
+  assert.match(korCli("hittepa").stderr, /Unknown command: hittepa.*register <domain>/);
 });

@@ -3,8 +3,11 @@
  * npx getseeneverywhere (spec 009).
  *
  *   npx getseeneverywhere                     installerar i sajtens repo
- *   npx getseeneverywhere registrera <domän>  efter deployen: registrerar sajten
+ *   npx getseeneverywhere register <domän>    efter deployen: registrerar sajten
  *                                             och skriver ut dashboardlänken
+ *
+ * De svenska namnen från före 0.1.10, registrera och --plattform, fungerar
+ * fortfarande och får inte tas bort: de står i äldre guider (spec 110).
  *
  * Installationen känner igen plattformen, lägger in middlewaret, slumpar
  * fram sajtnyckeln och skriver den i .env.local. Är Vercels eller Netlifys
@@ -180,16 +183,16 @@ export async function forkontroll(doman, fetchFn = fetch) {
     const vercel = /vercel/i.test(`${svar.headers.get("server") ?? ""} ${plats}`);
     if (netlify) {
       return `The site returned ${s}: Netlify's password protection blocks everyone who isn't logged in to your Netlify team, including the service. ` +
-        "Change the protection for production under Project configuration → Access & security → Visitor access and choose to protect preview deploys only. Then run registrera again.";
+        "Change the protection for production under Project configuration → Access & security → Visitor access and choose to protect preview deploys only. Then run register again.";
     }
     if (vercel) {
       return `The site returned ${s}: Vercel Authentication blocks the service. ` +
-        "Turn off protection for the production URL under Settings → Deployment Protection, then run registrera again.";
+        "Turn off protection for the production URL under Settings → Deployment Protection, then run register again.";
     }
     return `The site returned ${s} for ${doman}/.well-known/getseeneverywhere. Is the site password protected or behind a login? The service needs to reach that URL.`;
   }
   if (s === 503 && /GSE_NYCKEL/.test(text)) {
-    return "The site is missing GSE_NYCKEL. Add the environment variable on your host with the value from .env.local, redeploy, then run registrera again.";
+    return "The site is missing GSE_NYCKEL. Add the environment variable on your host with the value from .env.local, redeploy, then run register again.";
   }
   if (s === 404) {
     return `The site returned 404 for ${doman}/.well-known/getseeneverywhere. Is the site deployed with the middleware?`;
@@ -262,13 +265,24 @@ function installeraPaketet(katalog) {
   return kor(kommando, argument, { cwd: katalog, stdio: "inherit" }) !== null;
 }
 
-async function installera(katalog) {
-  const plattform = process.argv.includes("--plattform")
-    ? process.argv[process.argv.indexOf("--plattform") + 1]
-    : hittaPlattform(katalog);
+const PLATTFORMSVAL = ["--platform", "--plattform"];
+
+/** Kommandot, domänen och den valda plattformen ur argumenten. Svenska namn översätts (spec 110). */
+export function tolkaArgument(argument) {
+  const plats = argument.findIndex((a) => PLATTFORMSVAL.includes(a));
+  const [kommando, doman] = argument.filter((_, i) => plats === -1 || (i !== plats && i !== plats + 1));
+  return {
+    kommando: kommando === "registrera" ? "register" : kommando,
+    doman,
+    plattform: plats === -1 ? undefined : argument[plats + 1],
+  };
+}
+
+async function installera(katalog, vald) {
+  const plattform = vald ?? hittaPlattform(katalog);
   if (!plattform) {
     console.error(
-      "Found no Next.js, Vercel or Netlify project here. Run this in your site's repo, or pass --plattform next|vercel|netlify.\n" +
+      "Found no Next.js, Vercel or Netlify project here. Run this in your site's repo, or pass --platform next|vercel|netlify.\n" +
         "A static site on Vercel is only detected once it is linked (npx vercel link) or has a vercel.json.",
     );
     process.exit(1);
@@ -303,16 +317,16 @@ async function installera(katalog) {
         : `\nOne manual step left: add the environment variable GSE_NYCKEL on your host, with the value from .env.local.`,
     );
   }
-  console.log(`\nDeploy the site, then run:\n\n  npx ${PAKET} registrera <your-domain>\n`);
+  console.log(`\nDeploy the site, then run:\n\n  npx ${PAKET} register <your-domain>\n`);
 }
 
 async function huvud() {
   const katalog = process.cwd();
-  const [kommando, doman] = process.argv.slice(2).filter((a, i, alla) => a !== "--plattform" && alla[i - 1] !== "--plattform");
-  if (kommando === "registrera") {
+  const { kommando, doman, plattform } = tolkaArgument(process.argv.slice(2));
+  if (kommando === "register") {
     const nyckel = lasNyckel(katalog);
     if (!doman || !nyckel) {
-      console.error(!doman ? `Give the domain: npx ${PAKET} registrera example.com` : "No GSE_NYCKEL found in the environment or .env.local. Run npx getseeneverywhere first.");
+      console.error(!doman ? `Give the domain: npx ${PAKET} register example.com` : "No GSE_NYCKEL found in the environment or .env.local. Run npx getseeneverywhere first.");
       process.exit(1);
     }
     const fel = await forkontroll(doman);
@@ -334,10 +348,10 @@ async function huvud() {
     return;
   }
   if (kommando && kommando !== "installera") {
-    console.error(`Unknown command: ${kommando}. Use npx ${PAKET} or npx ${PAKET} registrera <domain>.`);
+    console.error(`Unknown command: ${kommando}. Use npx ${PAKET} or npx ${PAKET} register <domain>.`);
     process.exit(1);
   }
-  await installera(katalog);
+  await installera(katalog, plattform);
 }
 
 const startadSomKommando = () => {

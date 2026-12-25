@@ -1,6 +1,6 @@
 {
   "name": "getseeneverywhere",
-  "version": "0.1.9",
+  "version": "0.1.10",
   "description": "See which AI agents visit your site. The AI Bot Lens bot log as middleware for Next.js, Vercel and Netlify.",
   "type": "module",
   "license": "MIT",

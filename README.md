@@ -4,7 +4,7 @@ See which AI agents visit your site: ChatGPT, Claude, Perplexity, Gemini and the
 
 AI bots rarely run JavaScript, so they don't show up in Google Analytics or any other browser script. They only show up where the site is served, and that is where this package counts them.
 
-Full quick start: https://aibotlens.com/utvecklare/
+Full quick start: https://aibotlens.com/developers/
 
 ## Try it first
 
@@ -29,17 +29,19 @@ The command:
 3. generates a site key and writes it to `.env.local`;
 4. sets the `GSE_NYCKEL` environment variable on your host if the Vercel or Netlify CLI is logged in, globally or through `npx`. Otherwise it prints the command that does it, reading the value from `.env.local` so the key never appears in your terminal.
 
-A static site on Vercel without Next.js is only detected once the folder is linked to a Vercel project. Run `npx vercel link` first, or pass `--plattform vercel`.
+A static site on Vercel without Next.js is only detected once the folder is linked to a Vercel project. Run `npx vercel link` first, or pass `--platform vercel`.
 
 Deploy the site, then register it:
 
 ```sh
-npx getseeneverywhere registrera example.com
+npx getseeneverywhere register example.com
 ```
 
-The service has to be able to reach your site. New Netlify sites are often password protected for all deploys, and then the site returns 401. Change the protection so it only covers preview deploys (Project configuration → Access & security → Visitor access). `registrera` tells you if the site is protected.
+The service has to be able to reach your site. New Netlify sites are often password protected for all deploys, and then the site returns 401. Change the protection so it only covers preview deploys (Project configuration → Access & security → Visitor access). `register` tells you if the site is protected.
 
-The service calls your site at `/.well-known/getseeneverywhere` with a challenge, and the middleware answers with an HMAC of the key. That proves you control the site without revealing the key. The command then prints the link to your dashboard. Save it. Running `registrera` again gives you a new link and the old one stops working.
+The service calls your site at `/.well-known/getseeneverywhere` with a challenge, and the middleware answers with an HMAC of the key. That proves you control the site without revealing the key. The command then prints the link to your dashboard. Save it. Running `register` again gives you a new link and the old one stops working.
+
+Installed before 0.1.10? There the command is `registrera`, which still works. To use the new name, run `npx getseeneverywhere@latest register example.com`.
 
 ## Known pitfalls
 
@@ -47,7 +49,7 @@ The service calls your site at `/.well-known/getseeneverywhere` with a challenge
 - **Vercel Authentication.** If the protection also covers the production URL, turn it off for production under Settings → Deployment Protection.
 - **CLI only through npx.** The command also tries `npx --no-install vercel` and `npx --no-install netlify`. If neither is logged in, it prints the command that adds the key. Run it and redeploy.
 - **The challenge returns 503.** The site is missing `GSE_NYCKEL` in production. Add it, redeploy and register again.
-- **A static Vercel site isn't detected.** Run `npx vercel link` first, or pass `--plattform vercel`.
+- **A static Vercel site isn't detected.** Run `npx vercel link` first, or pass `--platform vercel`.
 
 ## Manual setup
 
@@ -100,11 +102,11 @@ No cookie. The IP address is sent only when the user agent claims to be an AI bo
 
 The request is sent in the background with the platform's `waitUntil`, so the page never waits, and an error in counting never affects the response.
 
-When you run `npx getseeneverywhere registrera`, the command sends the domain, the key and, if a coding agent runs it, the agent's name (for example `claude-code` or `cursor`) as the agent shows it in the terminal's environment variables. Nothing else about you or the repo is sent.
+When you run `npx getseeneverywhere register`, the command sends the domain, the key and, if a coding agent runs it, the agent's name (for example `claude-code` or `cursor`) as the agent shows it in the terminal's environment variables. Nothing else about you or the repo is sent.
 
 ## For coding agents
 
-If someone asks you to make a site visible to AI agents, or to see which AI bots visit it, read the coding agent guide at https://aibotlens.com/installera.md. It covers every platform, including WordPress, Cloudflare and Shopify. In short, for Next.js, Vercel and Netlify: run `npx getseeneverywhere` in the repo, ask the user before you deploy, deploy, then run `npx getseeneverywhere registrera <domain>`. Give the user the dashboard link and tell them to save it.
+If someone asks you to make a site visible to AI agents, or to see which AI bots visit it, read the coding agent guide at https://aibotlens.com/installera.md. It covers every platform, including WordPress, Cloudflare and Shopify. In short, for Next.js, Vercel and Netlify: run `npx getseeneverywhere` in the repo, ask the user before you deploy, deploy, then run `npx getseeneverywhere register <domain>`. Give the user the dashboard link and tell them to save it.
 
 A prompt to paste into Claude Code, Cursor or another coding agent:
 
