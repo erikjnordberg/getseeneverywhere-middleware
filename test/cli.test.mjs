@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { fileURLToPath } from "node:url";
 import { join } from "node:path";
-import { KODAGENTER, forkontroll, gitIgnorerarEnv, handkommando, hittaCli, hittaPlattform, lasNyckel, planera, registrera, sparaNyckel, tolkaArgument, vilkenKodagent } from "../cli.mjs";
+import { KODAGENTER, forkontroll, gitIgnorerarEnv, handkommando, hittaCli, hittaPlattform, lasNyckel, planera, registrera, rensaDoman, sparaNyckel, tolkaArgument, vilkenKodagent } from "../cli.mjs";
 
 const katalog = (filer = {}) => {
   const k = mkdtempSync(join(tmpdir(), "gse-"));
@@ -171,4 +171,23 @@ test("kommandot tar emot båda namnen när det körs på riktigt, och hjälpen v
     assert.match(svar.stderr, /Give the domain: npx getseeneverywhere register example\.com/);
   }
   assert.match(korCli("hittepa").stderr, /Unknown command: hittepa.*register <domain>/);
+});
+
+test("hela adressen går lika bra som domänen", () => {
+  for (const a of ["exempel.se", "https://exempel.se", "https://exempel.se/", "HTTP://Exempel.se/sida?a=1", "exempel.se/"]) {
+    assert.equal(rensaDoman(a), "exempel.se", a);
+    assert.equal(tolkaArgument(["register", a]).doman, "exempel.se", a);
+  }
+  assert.equal(rensaDoman(undefined), undefined);
+  assert.equal(rensaDoman("inte en adress"), "inte en adress");
+});
+
+test("--help, -h och help visar kommandona och installerar inget", () => {
+  const cli = fileURLToPath(new URL("../cli.mjs", import.meta.url));
+  for (const argument of [["--help"], ["-h"], ["help"], ["register", "--help"], ["registrera", "-h"]]) {
+    const r = spawnSync(process.execPath, [cli, ...argument], { cwd: katalog(), encoding: "utf8" });
+    assert.equal(r.status, 0, argument.join(" "));
+    assert.match(r.stdout, /npx getseeneverywhere register <domain>/);
+    assert.equal(r.stderr, "");
+  }
 });

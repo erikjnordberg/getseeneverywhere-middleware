@@ -6,6 +6,8 @@
  *   npx getseeneverywhere register <domän>    efter deployen: registrerar sajten
  *                                             och skriver ut dashboardlänken
  *
+ *   npx getseeneverywhere --help              visar kommandona
+ *
  * De svenska namnen från före 0.1.10, registrera och --plattform, fungerar
  * fortfarande och får inte tas bort: de står i äldre guider (spec 110).
  *
@@ -265,6 +267,29 @@ function installeraPaketet(katalog) {
   return kor(kommando, argument, { cwd: katalog, stdio: "inherit" }) !== null;
 }
 
+/** Hjälpen, som --help, -h och help skriver ut. */
+export const HJALP = `Usage:
+
+  npx ${PAKET}                       install in your site's repo
+  npx ${PAKET} register <domain>     after deploying: register the site and get the dashboard link
+  npx ${PAKET} --help                show this help
+
+Options:
+
+  --platform next|vercel|netlify             pick the platform yourself
+
+Guide: ${TJANST}/developers/`;
+
+/** Domänen ur det användaren skrev: https://example.com/sida blir example.com. */
+export function rensaDoman(inmatning) {
+  if (!inmatning) return inmatning;
+  try {
+    return new URL(/^https?:\/\//i.test(inmatning) ? inmatning : `https://${inmatning}`).host || inmatning;
+  } catch {
+    return inmatning;
+  }
+}
+
 const PLATTFORMSVAL = ["--platform", "--plattform"];
 
 /** Kommandot, domänen och den valda plattformen ur argumenten. Svenska namn översätts (spec 110). */
@@ -272,8 +297,8 @@ export function tolkaArgument(argument) {
   const plats = argument.findIndex((a) => PLATTFORMSVAL.includes(a));
   const [kommando, doman] = argument.filter((_, i) => plats === -1 || (i !== plats && i !== plats + 1));
   return {
-    kommando: kommando === "registrera" ? "register" : kommando,
-    doman,
+    kommando: argument.some((a) => a === "--help" || a === "-h") ? "help" : kommando === "registrera" ? "register" : kommando,
+    doman: rensaDoman(doman),
     plattform: plats === -1 ? undefined : argument[plats + 1],
   };
 }
@@ -323,6 +348,10 @@ async function installera(katalog, vald) {
 async function huvud() {
   const katalog = process.cwd();
   const { kommando, doman, plattform } = tolkaArgument(process.argv.slice(2));
+  if (kommando === "help") {
+    console.log(HJALP);
+    return;
+  }
   if (kommando === "register") {
     const nyckel = lasNyckel(katalog);
     if (!doman || !nyckel) {
